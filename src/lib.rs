@@ -1,4 +1,11 @@
-pub fn placeholder() -> u8 { 1 }
+pub mod db;
+pub mod router;
+pub mod state;
+
+// Kept as a trivial library surface marker for now.
+pub fn placeholder() -> u8 {
+    1
+}
 
 #[cfg(test)]
 mod tests {
