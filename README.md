@@ -16,7 +16,7 @@ this repo talks to the database; the two consumer apps depend only on
 - **axum 0.8** (`0.8.9`) — HTTP serving
 - **sqlx 0.8** (`runtime-tokio`, `tls-rustls`, `postgres`) — Postgres + migrations
 - **PostgreSQL 15**
-- `tokio 1.54`, `serde` / `serde_json`, `tower 0.5` (`util`, used in tests)
+- `tokio 1.54` (`rt-multi-thread`, `macros`, `net`, `time`), `serde` / `serde_json`, `tower 0.5` (`util`, dev-dependency used in tests)
 
 > The Rust toolchain on this box is installed via **rustup** (`rustc`/`cargo` 1.99.1
 > stable, `~/.cargo/bin` on `PATH`). `cargo` is required for building, testing, and
