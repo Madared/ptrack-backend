@@ -32,7 +32,7 @@ fn the_open_data_index_exposes_every_family_page() {
 fn folder_titles_become_numbered_folders_newest_first() {
     let found = folders(&html("da_folder_listing.html"), FAMILY_PAGE).unwrap();
     assert_eq!(
-        found.iter().map(|f| f.sigla.as_str()).collect::<Vec<_>>(),
+        found.iter().map(|f| f.label.as_str()).collect::<Vec<_>>(),
         ["XVII", "XVI", "Constituinte"]
     );
     assert_eq!(found[0].number, 17);
@@ -46,8 +46,8 @@ fn folder_titles_become_numbered_folders_newest_first() {
 #[test]
 fn the_selector_decides_the_folder_and_a_missing_one_is_a_discovery_error() {
     let found = folders(&html("da_folder_listing.html"), FAMILY_PAGE).unwrap();
-    assert_eq!(pick_folder(&found, LegislatureSelector::Current).unwrap().sigla, "XVII");
-    assert_eq!(pick_folder(&found, LegislatureSelector::Number(16)).unwrap().sigla, "XVI");
+    assert_eq!(pick_folder(&found, LegislatureSelector::Current).unwrap().label, "XVII");
+    assert_eq!(pick_folder(&found, LegislatureSelector::Number(16)).unwrap().label, "XVI");
     assert!(matches!(
         pick_folder(&found, LegislatureSelector::Number(1)),
         Err(IngestError::Discovery(_))
@@ -57,7 +57,7 @@ fn the_selector_decides_the_folder_and_a_missing_one_is_a_discovery_error() {
 #[test]
 fn the_json_export_link_is_taken_and_the_xml_sibling_is_left_to_t6() {
     let folder = "https://www.parlamento.pt/Cidadania/Paginas/DAIniciativas.aspx?Path=FAKE";
-    let url = export_url(&html("da_iniciativas_xvii_folder.html"), folder, Source::Iniciativas).unwrap();
+    let url = export_url(&html("da_iniciativas_xvii_folder.html"), folder, Source::Initiatives).unwrap();
     assert!(url.contains("fich=IniciativasXVII_json.txt"));
     assert!(url.contains("path=FAKE-TOKEN-FOR-TESTS"));
     assert!(!url.contains(".xml"));
@@ -68,7 +68,7 @@ fn a_folder_without_the_family_export_fails_discovery() {
     let html = html("da_iniciativas_xvii_folder.html");
     let other = "https://www.parlamento.pt/Cidadania/Paginas/DAInformacaoBase.aspx?Path=FAKE";
     assert!(matches!(
-        export_url(&html, other, Source::InformacaoBase),
+        export_url(&html, other, Source::GroupInfo),
         Err(IngestError::Discovery(_))
     ));
 }
@@ -94,16 +94,16 @@ fn the_index_page_link_is_matched_case_insensitively() {
     let base = "https://www.parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx";
     let pages = "https://www.parlamento.pt/Cidadania/Paginas";
     for (source, page) in [
-        (Source::Iniciativas, "DAIniciativas.aspx"),
-        (Source::InformacaoBase, "DAInformacaoBase.aspx"),
-        (Source::RegistoBiografico, "DARegistoBiografico.aspx"),
+        (Source::Initiatives, "DAIniciativas.aspx"),
+        (Source::GroupInfo, "DAInformacaoBase.aspx"),
+        (Source::BioRegistry, "DARegistoBiografico.aspx"),
     ] {
         let url = family_page_url(&index, base, source).unwrap_or_else(|e| panic!("{page}: {e}"));
         assert_eq!(url, format!("{pages}/{page}"), "resolved against the portal page it came from");
     }
     let empty = "<html></html>";
     assert!(matches!(
-        family_page_url(empty, base, Source::Iniciativas),
+        family_page_url(empty, base, Source::Initiatives),
         Err(IngestError::Discovery(_))
     ));
 }

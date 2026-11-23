@@ -48,7 +48,7 @@ pub async fn upsert_mandato<'e>(
 /// Write one deputies replace inside the caller's transaction (FR-14):
 /// persons first, then mandates (both reference the person row).
 pub async fn write_deputies(tx: &mut Tx<'_>, rows: &DeputiesRows) -> Result<(), DbError> {
-    for d in &rows.deputados {
+    for d in &rows.deputies {
         let conn = &mut **tx;
         upsert_deputado(conn, &d.person.id, &d.person.name, d.source_url.as_deref()).await?;
     }

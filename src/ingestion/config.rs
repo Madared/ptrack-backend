@@ -1,11 +1,11 @@
-//! Env-only ingestion configuration (NFR-12). No credential is read or
+//! Env-only ingestion configuration (NFR-12) and the CLI argument surface. No credential is read or
 //! defaulted here: the DSN belongs to `db::pool`, which `create_pool` calls
 //! from the CLI. Every value has a documented default except none.
 
 use std::env;
 use std::time::Duration;
 
-use crate::ingestion::IngestError;
+use crate::ingestion::{ALL_DATASETS, Dataset, IngestError, LegislatureSelector};
 
 /// Official open-data portal page: the only AR address baked into the code
 /// (FR-7 forbids baking anything beyond a portal page path).
@@ -111,6 +111,52 @@ fn non_empty(key: &str) -> Result<Option<String>, IngestError> {
         Ok(v) => Some(v.trim().to_string()),
         Err(_) => None,
     })
+}
+
+/// One CLI run: the argument counterpart of the env `Config` (NFR-12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Options {
+    /// Datasets to replace (`all` expands to every dataset, in FK order).
+    pub datasets: Vec<Dataset>,
+    /// Which legislature to ingest.
+    pub legislature: LegislatureSelector,
+    /// Fetch and parse, write nothing (QA: counts must not change).
+    pub dry_run: bool,
+    /// Ignore the NFR-9 minimum interval.
+    pub force: bool,
+}
+
+impl Options {
+    /// Parse CLI arguments. `--dataset` takes one dataset name or `all`
+    /// (default); `--legislatura` takes `current` (default), a number or a
+    /// roman label — the backfill path uses the number form, never default.
+    pub fn from_args(args: &[String]) -> Result<Options, IngestError> {
+        Ok(Options {
+            datasets: match flag(args, "--dataset").as_deref() {
+                None | Some("all") => ALL_DATASETS.to_vec(),
+                Some(name) => vec![dataset_of(name)?],
+            },
+            legislature: match flag(args, "--legislatura").as_deref() {
+                None | Some("current") => LegislatureSelector::Current,
+                Some(value) => LegislatureSelector::number(value).ok_or_else(|| {
+                    IngestError::Config(format!("unknown --legislatura {value} (expected current or a number)"))
+                })?,
+            },
+            dry_run: args.iter().any(|a| a == "--dry-run"),
+            force: args.iter().any(|a| a == "--force"),
+        })
+    }
+}
+
+/// One CLI flag value, when present.
+fn flag(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+/// `--dataset` name validation, with the accepted list in the error.
+fn dataset_of(name: &str) -> Result<Dataset, IngestError> {
+    let accepted = ALL_DATASETS.iter().map(Dataset::as_str).collect::<Vec<_>>();
+    Dataset::from_arg(name).ok_or_else(|| IngestError::Config(format!("unknown --dataset {name} (expected all or one of {accepted:?})")))
 }
 
 #[cfg(test)]

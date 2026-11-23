@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use super::reference_rows::party_row;
 use super::{BioRegistry, RawBio, RawBioLegislature};
-use crate::db::ingest::{DeputiesRows, DeputadoRow};
+use crate::db::ingest::{DeputiesRows, DeputyRow};
 use crate::domain::norm::norm;
 use crate::domain::{Deputado, DeputadoMandate, PartyRef};
 use crate::ingestion::parse::Target;
@@ -28,7 +28,7 @@ pub(super) fn seated_ids(registry: Option<&BioRegistry>, target: &Target) -> BTr
 pub(super) fn entry<'a>(bio: &'a RawBio, target: &Target) -> Option<&'a RawBioLegislature> {
     bio.cad_deputado_legis
         .iter()
-        .find(|l| same_sigla(&text(&l.leg_des), &target.legislatura_id))
+        .find(|l| same_sigla(&text(&l.leg_des), &target.legislature_id))
 }
 
 /// Sigla comparison, tolerant of the AR's `xvii` / `XVII Legislatura` drift.
@@ -52,7 +52,7 @@ pub(super) fn add_registry_only(
             continue;
         }
         let name = text(&bio.cad_nome_completo).unwrap_or_else(|| id.clone());
-        rows.deputados.push(DeputadoRow {
+        rows.deputies.push(DeputyRow {
             person: Deputado { id: id.clone(), name: name.clone() },
             source_url: None,
         });
@@ -67,6 +67,6 @@ fn mandate(id: &str, name: &str, entry: &RawBioLegislature, target: &Target) -> 
         name: name.to_string(),
         party: party_row(text(&entry.gp_sigla), None).map(|p| PartyRef { id: p.id, acronym: p.acronym }),
         constituency: text(&entry.ce_des),
-        legislatura_id: target.legislatura_id.clone(),
+        legislatura_id: target.legislature_id.clone(),
     }
 }

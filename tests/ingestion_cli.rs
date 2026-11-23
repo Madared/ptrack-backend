@@ -11,27 +11,27 @@ fn args(values: &[&str]) -> Vec<String> {
 
 #[test]
 fn dataset_names_are_the_contract_values() {
-    assert_eq!(Dataset::Iniciativas.as_str(), "iniciativas");
-    assert_eq!(Dataset::Legislaturas.as_str(), "legislaturas");
-    assert_eq!(Dataset::from_arg("partidos"), Some(Dataset::Partidos));
+    assert_eq!(Dataset::Initiatives.as_str(), "iniciativas");
+    assert_eq!(Dataset::Legislatures.as_str(), "legislaturas");
+    assert_eq!(Dataset::from_arg("partidos"), Some(Dataset::Parties));
     assert_eq!(Dataset::from_arg("votos"), None);
 }
 
 #[test]
 fn every_dataset_declares_the_families_it_reads() {
-    assert_eq!(Dataset::Legislaturas.sources(), &[Source::InformacaoBase]);
+    assert_eq!(Dataset::Legislatures.sources(), &[Source::GroupInfo]);
     assert_eq!(
-        Dataset::Deputados.sources(),
-        &[Source::InformacaoBase, Source::RegistoBiografico]
+        Dataset::Deputies.sources(),
+        &[Source::GroupInfo, Source::BioRegistry]
     );
-    assert_eq!(Source::Iniciativas.file_prefix(), "Iniciativas");
-    assert_eq!(Source::RegistoBiografico.page(), "DARegistoBiografico.aspx");
+    assert_eq!(Source::Initiatives.file_prefix(), "Iniciativas");
+    assert_eq!(Source::BioRegistry.page(), "DARegistoBiografico.aspx");
 }
 
 #[test]
 fn dataset_order_is_dependency_safe() {
-    assert_eq!(ALL_DATASETS[0], Dataset::Legislaturas);
-    assert_eq!(ALL_DATASETS[3], Dataset::Iniciativas);
+    assert_eq!(ALL_DATASETS[0], Dataset::Legislatures);
+    assert_eq!(ALL_DATASETS[3], Dataset::Initiatives);
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn flags_parse_in_any_order_and_accept_roman_legislatures() {
         "--legislatura", "17", "--dataset", "iniciativas", "--dry-run", "--force",
     ]))
     .unwrap();
-    assert_eq!(options.datasets, vec![Dataset::Iniciativas]);
+    assert_eq!(options.datasets, vec![Dataset::Initiatives]);
     assert_eq!(options.legislature, LegislatureSelector::Number(17));
     assert!(options.dry_run && options.force);
 

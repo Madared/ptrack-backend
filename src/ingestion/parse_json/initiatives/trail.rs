@@ -4,10 +4,10 @@
 
 use serde::Deserialize;
 
-use super::RawIniciativa;
+use super::RawInitiative;
 use crate::domain::{Author, Event};
 use crate::ingestion::parse_json::{Maybe, date, null_list, text};
-use crate::ingestion::parse_json::vote::RawVotacao;
+use crate::ingestion::parse_json::vote::RawRollCall;
 
 /// One `IniEventos[]` phase entry.
 #[derive(Debug, Default, Deserialize)]
@@ -19,7 +19,8 @@ pub struct RawEvent {
     pub obs_fase: Maybe,
     /// Roll calls published inside this phase (`null` when the phase had none).
     #[serde(default, deserialize_with = "null_list")]
-    pub votacao: Vec<RawVotacao>,
+    #[serde(rename = "Votacao", alias = "votacao")]
+    pub roll_calls: Vec<RawRollCall>,
 }
 
 /// `IniAutorDeputados[]`: `{GP, idCadastro, nome}` — the AR spells these
@@ -59,8 +60,8 @@ pub struct RawLink {
 
 /// Trail events in published order. A phase without a name is not an event
 /// the AR states, so it is dropped rather than invented.
-pub(super) fn events(raw: &RawIniciativa) -> Vec<Event> {
-    raw.ini_eventos
+pub(super) fn events(raw: &RawInitiative) -> Vec<Event> {
+    raw.events
         .iter()
         .enumerate()
         .filter_map(|(index, e)| event(e, index))
@@ -79,18 +80,18 @@ fn event(raw: &RawEvent, index: usize) -> Option<Event> {
 
 /// Authors in published order: named deputies, then groups, then other
 /// entities (the AR publishes all three lists separately).
-pub(super) fn authors(raw: &RawIniciativa) -> Vec<Author> {
+pub(super) fn authors(raw: &RawInitiative) -> Vec<Author> {
     let mut list: Vec<Author> = raw
-        .ini_autor_deputados
+        .author_deputies
         .iter()
         .filter_map(|a| Some(Author { name: text(&a.nome)?, party_acronym: text(&a.gp) }))
         .collect();
     list.extend(
-        raw.ini_autor_grupos_parlamentares
+        raw.author_groups
             .iter()
             .filter_map(|g| text(&g.gp).map(|sigla| Author { name: sigla.clone(), party_acronym: Some(sigla) })),
     );
-    if let Some(other) = &raw.ini_autor_outros
+    if let Some(other) = &raw.author_other
         && let Some(name) = text(&other.nome)
     {
         list.push(Author { name, party_acronym: text(&other.sigla) });
@@ -99,7 +100,7 @@ pub(super) fn authors(raw: &RawIniciativa) -> Vec<Author> {
 }
 
 /// The iniciativa's own AR page, when the payload links one: never guessed.
-pub(super) fn page_url(raw: &RawIniciativa) -> Option<String> {
+pub(super) fn page_url(raw: &RawInitiative) -> Option<String> {
     raw.links
         .iter()
         .filter_map(|l| text(&l.url))
@@ -113,7 +114,7 @@ pub(super) fn last_event_date(events: &[Event]) -> Option<chrono::NaiveDate> {
 
 /// Current state: the AR's own phase value — `IniFase` when published, else
 /// the last trail event's phase. Values pass through untranslated (NFR-11).
-pub(super) fn state(raw: &RawIniciativa, events: &[Event]) -> Option<String> {
+pub(super) fn state(raw: &RawInitiative, events: &[Event]) -> Option<String> {
     text(&raw.ini_fase).or_else(|| {
         events
             .iter()

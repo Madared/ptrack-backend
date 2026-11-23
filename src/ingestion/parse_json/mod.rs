@@ -11,11 +11,11 @@
 //! dataset modules.
 
 pub(crate) mod coerce;
-pub(crate) mod deputado;
-pub(crate) mod iniciativas;
+pub(crate) mod deputy;
+pub(crate) mod initiatives;
 pub(crate) mod vote;
 
 pub use coerce::{Maybe, Scalar, date, flag, note, null_list, number, opaque, text};
 pub(crate) use coerce::{body_of, root};
-pub use deputado::{deputies, reference};
-pub use iniciativas::initiatives;
+pub use deputy::{deputies, reference};
+pub use initiatives::initiatives;

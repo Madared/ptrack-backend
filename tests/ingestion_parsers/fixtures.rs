@@ -12,7 +12,7 @@ pub const PAGE: &str = "https://www.parlamento.pt/Cidadania/Paginas/DAIniciativa
 pub const EXPORT: &str = "https://app.parlamento.pt/webutils/docs/doc.txt?path=FAKE-TOKEN&fich=";
 
 pub fn target() -> Target {
-    Target { legislatura_id: "XVII".into(), page_url: PAGE.into() }
+    Target { legislature_id: "XVII".into(), page_url: PAGE.into() }
 }
 
 pub fn payload(source: Source, file: &str) -> Payload {
@@ -26,9 +26,29 @@ pub fn payload(source: Source, file: &str) -> Payload {
 }
 
 pub fn parsed(dataset: Dataset, payloads: &[Payload]) -> (DatasetRows, Vec<String>) {
-    parse::parse(dataset, payloads, &target()).unwrap_or_else(|e| panic!("{dataset:?}: {e}"))
+    parse::parse(dataset, payloads, &target(), &index()).unwrap_or_else(|e| panic!("{dataset:?}: {e}"))
 }
 
 pub fn initiatives(file: &str) -> Vec<Payload> {
-    vec![payload(Source::Iniciativas, file)]
+    vec![payload(Source::Initiatives, file)]
+}
+
+/// The deputy identity set the divergence fixtures resolve against: the
+/// names printed in `iniciativas_divergers.json.txt` (cad ids 950001+,
+/// fake, like every fixture token).
+pub fn index() -> ptrack_backend::ingestion::deputy_index::DeputyIndex {
+    use ptrack_backend::db::ingest::DeputyIndexRow;
+    use ptrack_backend::ingestion::deputy_index::DeputyIndex;
+    let row = |name: &str, acronym: &str, id: &str| DeputyIndexRow {
+        legislature_id: "XVII".into(),
+        name_norm: name.into(),
+        acronym: Some(acronym.into()),
+        deputy_id: id.into(),
+    };
+    DeputyIndex::build(vec![
+        row("maria silva", "PS", "950001"),
+        row("joao neves", "PS", "950002"),
+        row("rui rocha", "IL", "950003"),
+        row("pedro vaz", "PS", "950004"),
+    ])
 }

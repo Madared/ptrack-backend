@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use super::reference_rows::party_row;
 use super::registry::{add_registry_only, same_sigla, seated_ids};
 use super::{BioRegistry, InformacaoBase, RawAffiliation, RawDeputy};
-use crate::db::ingest::{DeputiesRows, DeputadoRow, ReferenceRows};
+use crate::db::ingest::{DeputiesRows, DeputyRow, ReferenceRows};
 use crate::domain::norm::norm;
 use crate::domain::{Deputado, DeputadoMandate, Partido, PartyRef};
 use crate::ingestion::parse::Target;
@@ -31,24 +31,24 @@ pub(super) fn rows(
     let mut warnings = Vec::new();
     let (reference, notes) = super::reference_rows::rows(base, target);
     notes.into_iter().for_each(|n| warnings.push(n));
-    let mut parties = reference.partidos;
+    let mut parties = reference.parties;
     let published: BTreeSet<String> = parties.iter().map(|p| p.id.clone()).collect();
     let biographies = seated_ids(registry, target);
 
     let mut rows = DeputiesRows::default();
     let mut skipped = Skipped::default();
-    for deputy in &base.deputados {
+    for deputy in &base.deputies {
         let Some((person, mandate)) = pair(deputy, &biographies, target, &mut skipped) else {
             continue;
         };
         if let Some(party) = &mandate.party {
             add_unknown_party(&mut parties, &published, party, &mut warnings);
         }
-        rows.deputados.push(person);
+        rows.deputies.push(person);
         rows.mandates.push(mandate);
     }
     add_registry_only(&mut rows, registry, target);
-    rows.closure = ReferenceRows { legislaturas: reference.legislaturas, partidos: parties };
+    rows.closure = ReferenceRows { legislatures: reference.legislatures, parties: parties };
     report(&mut warnings, &skipped);
     (rows, warnings)
 }
@@ -79,10 +79,10 @@ fn pair(
     biographies: &BTreeSet<String>,
     target: &Target,
     skipped: &mut Skipped,
-) -> Option<(DeputadoRow, DeputadoMandate)> {
+) -> Option<(DeputyRow, DeputadoMandate)> {
     let id = opaque(&deputy.dep_cad_id)?;
     let stated = text(&deputy.leg_des);
-    if stated.is_some() && !same_sigla(&stated, &target.legislatura_id) {
+    if stated.is_some() && !same_sigla(&stated, &target.legislature_id) {
         skipped.other_legislature += 1;
         return None;
     }
@@ -92,7 +92,7 @@ fn pair(
     }
     let name = named(deputy, skipped)?;
     Some((
-        DeputadoRow {
+        DeputyRow {
             person: Deputado { id: id.clone(), name: name.clone() },
             // No current-family payload publishes a per-deputy page URL, so
             // the row is stored without one instead of a guessed address (A3).
@@ -103,7 +103,7 @@ fn pair(
             name,
             party: latest_affiliation(&deputy.dep_gp),
             constituency: text(&deputy.dep_cp_des),
-            legislatura_id: target.legislatura_id.clone(),
+            legislatura_id: target.legislature_id.clone(),
         },
     ))
 }

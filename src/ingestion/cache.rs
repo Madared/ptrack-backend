@@ -55,9 +55,9 @@ impl Cache {
         &mut self,
         url: &str,
         source: Source,
-        legislatura_id: Option<&str>,
+        legislature_id: Option<&str>,
     ) -> Result<Body, IngestError> {
-        self.document(url, source.as_str(), legislatura_id, Budget::Download)
+        self.document(url, source.as_str(), legislature_id, Budget::Download)
             .await
     }
 
@@ -97,13 +97,13 @@ impl Cache {
         &mut self,
         url: &str,
         dataset: &str,
-        legislatura_id: Option<&str>,
+        legislature_id: Option<&str>,
         budget: Budget,
     ) -> Result<Body, IngestError> {
         if let Some(hit) = self.memo.get(url) {
             return Ok(hit.clone());
         }
-        if let Some(hit) = self.cached(dataset, legislatura_id).await? {
+        if let Some(hit) = self.cached(dataset, legislature_id).await? {
             self.memo.insert(url.to_string(), hit.clone());
             return Ok(hit);
         }
@@ -113,7 +113,7 @@ impl Cache {
         raw_cache::store_raw_fetch(
             &self.pool,
             dataset,
-            legislatura_id,
+            legislature_id,
             &body.url,
             &body.media,
             &body.text,
@@ -127,11 +127,11 @@ impl Cache {
     /// folder-listing URLs rotate every run, so the reuse key is the
     /// (family, legislature) pair the row was stored under — that is what
     /// keeps a second run off the network (NFR-9).
-    async fn cached(&self, dataset: &str, legislatura_id: Option<&str>) -> Result<Option<Body>, IngestError> {
+    async fn cached(&self, dataset: &str, legislature_id: Option<&str>) -> Result<Option<Body>, IngestError> {
         let Ok(window) = Span::from_std(self.cfg.min_interval) else {
             return Ok(None);
         };
-        let row = raw_cache::fresh_raw_within(&self.pool, dataset, legislatura_id, window, Utc::now()).await?;
+        let row = raw_cache::fresh_raw_within(&self.pool, dataset, legislature_id, window, Utc::now()).await?;
         Ok(row.map(|r| Body {
             url: r.source_url,
             media: r.media,
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn listing_labels_cannot_collide_with_export_labels() {
         assert!(format!("{LISTING_PREFIX}DAIniciativas.aspx").starts_with(LISTING_PREFIX));
-        assert!(!Source::Iniciativas.as_str().starts_with(LISTING_PREFIX));
+        assert!(!Source::Initiatives.as_str().starts_with(LISTING_PREFIX));
     }
 
     #[test]

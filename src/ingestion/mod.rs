@@ -5,6 +5,7 @@
 
 pub mod cache;
 pub mod config;
+pub mod deputy_index;
 pub mod dataset_current;
 pub mod discovery;
 pub mod fetch;
@@ -21,32 +22,32 @@ use crate::db::DbError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dataset {
     /// `legislatura` rows (reference).
-    Legislaturas,
+    Legislatures,
     /// `partido` rows (reference).
-    Partidos,
+    Parties,
     /// `deputado` + `mandato` rows.
-    Deputados,
+    Deputies,
     /// `iniciativa`, `author`, `iniciativa_event`, `votacao`,
     /// `votacao_partido`, `voto` rows.
-    Iniciativas,
+    Initiatives,
 }
 
 /// Every dataset, in dependency order (reference tables first: FKs).
 pub const ALL_DATASETS: [Dataset; 4] = [
-    Dataset::Legislaturas,
-    Dataset::Partidos,
-    Dataset::Deputados,
-    Dataset::Iniciativas,
+    Dataset::Legislatures,
+    Dataset::Parties,
+    Dataset::Deputies,
+    Dataset::Initiatives,
 ];
 
 impl Dataset {
     /// Contract-facing dataset name (Portuguese value, AD-8).
     pub fn as_str(&self) -> &'static str {
         match self {
-            Dataset::Legislaturas => "legislaturas",
-            Dataset::Partidos => "partidos",
-            Dataset::Deputados => "deputados",
-            Dataset::Iniciativas => "iniciativas",
+            Dataset::Legislatures => "legislaturas",
+            Dataset::Parties => "partidos",
+            Dataset::Deputies => "deputados",
+            Dataset::Initiatives => "iniciativas",
         }
     }
 
@@ -59,9 +60,9 @@ impl Dataset {
     /// served datasets share one family; `cache` fetches every URL once.
     pub fn sources(&self) -> &'static [Source] {
         match self {
-            Dataset::Legislaturas | Dataset::Partidos => &[Source::InformacaoBase],
-            Dataset::Deputados => &[Source::InformacaoBase, Source::RegistoBiografico],
-            Dataset::Iniciativas => &[Source::Iniciativas],
+            Dataset::Legislatures | Dataset::Parties => &[Source::GroupInfo],
+            Dataset::Deputies => &[Source::GroupInfo, Source::BioRegistry],
+            Dataset::Initiatives => &[Source::Initiatives],
         }
     }
 }
@@ -72,38 +73,39 @@ impl Dataset {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     /// `DAIniciativas.aspx` → `Iniciativas<Leg>_json.txt`.
-    Iniciativas,
-    /// `DAInformacaoBase.aspx` → `InformacaoBase<Leg>_json.txt`.
-    InformacaoBase,
+    Initiatives,
+    /// `DAInformacaoBase.aspx` → `InformacaoBase<Leg>_json.txt` (the AR
+    /// family name lives in the literals, not the identifier).
+    GroupInfo,
     /// `DARegistoBiografico.aspx` → `RegistoBiografico<Leg>_json.txt`.
-    RegistoBiografico,
+    BioRegistry,
 }
 
 impl Source {
     /// `raw_fetch.dataset` label for cached payloads of this family.
     pub fn as_str(&self) -> &'static str {
         match self {
-            Source::Iniciativas => "iniciativas",
-            Source::InformacaoBase => "informacao_base",
-            Source::RegistoBiografico => "registo_biografico",
+            Source::Initiatives => "iniciativas",
+            Source::GroupInfo => "informacao_base",
+            Source::BioRegistry => "registo_biografico",
         }
     }
 
     /// Portal page holding the per-legislature folder listing (FR-7).
     pub fn page(&self) -> &'static str {
         match self {
-            Source::Iniciativas => "DAIniciativas.aspx",
-            Source::InformacaoBase => "DAInformacaoBase.aspx",
-            Source::RegistoBiografico => "DARegistoBiografico.aspx",
+            Source::Initiatives => "DAIniciativas.aspx",
+            Source::GroupInfo => "DAInformacaoBase.aspx",
+            Source::BioRegistry => "DARegistoBiografico.aspx",
         }
     }
 
     /// `fich=` prefix identifying this family's JSON export in a listing.
     pub fn file_prefix(&self) -> &'static str {
         match self {
-            Source::Iniciativas => "Iniciativas",
-            Source::InformacaoBase => "InformacaoBase",
-            Source::RegistoBiografico => "RegistoBiografico",
+            Source::Initiatives => "Iniciativas",
+            Source::GroupInfo => "InformacaoBase",
+            Source::BioRegistry => "RegistoBiografico",
         }
     }
 }

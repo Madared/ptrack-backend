@@ -28,9 +28,9 @@ pub struct Anchor {
 /// A portal folder for one legislature, as discovered in this run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folder {
-    /// Legislature sigla as published (`XVII`, `Constituinte`).
-    pub sigla: String,
-    /// Number parsed from the sigla; `0` for `Constituinte`.
+    /// Legislature label as published (`XVII`, `Constituinte`).
+    pub label: String,
+    /// Number parsed from the label; `0` for `Constituinte`.
     pub number: i32,
     /// Token-bearing absolute folder URL (never constructed, only scraped).
     pub url: String,
@@ -99,12 +99,12 @@ pub fn absolutize(base: &str, href: &str) -> Result<String, IngestError> {
 pub fn folders(html: &str, base: &str) -> Result<Vec<Folder>, IngestError> {
     let mut list = Vec::new();
     for a in anchors(html) {
-        let Some(sigla) = a.title.as_deref().and_then(folder_sigla) else {
+        let Some(label) = a.title.as_deref().and_then(folder_label_of) else {
             continue;
         };
-        let number = roman_to_number(sigla).unwrap_or(0);
+        let number = roman_to_number(label).unwrap_or(0);
         list.push(Folder {
-            sigla: sigla.to_string(),
+            label: label.to_string(),
             number,
             url: absolutize(base, &a.href)?,
         });
@@ -114,10 +114,10 @@ pub fn folders(html: &str, base: &str) -> Result<Vec<Folder>, IngestError> {
 }
 
 /// `Pasta XVII Legislatura` → `XVII`.
-fn folder_sigla(title: &str) -> Option<&str> {
+fn folder_label_of(title: &str) -> Option<&str> {
     let pasta = title.strip_prefix("Pasta ")?.trim();
-    let sigla = pasta.trim_end_matches(" Legislatura").trim();
-    (!sigla.is_empty()).then_some(sigla)
+    let label = pasta.trim_end_matches(" Legislatura").trim();
+    (!label.is_empty()).then_some(label)
 }
 
 /// Absolute URL of a family's listing page, scraped from the open-data index.
@@ -148,7 +148,7 @@ pub fn export_url(folder_html: &str, folder_url: &str, source: Source) -> Result
         })?
 }
 
-/// `fich=<Prefix><sigla>_json.txt`, and never the `.xml` sibling.
+/// `fich=<Prefix><label>_json.txt`, and never the `.xml` sibling.
 fn matches_fich(href: &str, prefix: &str) -> bool {
     let Some(fich) = href.split("fich=").nth(1) else {
         return false;
@@ -179,7 +179,7 @@ pub async fn locate(cache: &mut Cache, source: Source, wanted: LegislatureSelect
     let page_url = family_page_url(&index.text, &index.url, source)?;
     let page = cache.page(&page_url, None).await?;
     let folder = pick_folder(&folders(&page.text, &page.url)?, wanted)?;
-    let scope = folder.sigla.clone();
+    let scope = folder.label.clone();
     let listing = cache.page(&folder.url, Some(&scope)).await?;
     let export_url = export_url(&listing.text, &listing.url, source)?;
     Ok(Located { folder, page_url, export_url })

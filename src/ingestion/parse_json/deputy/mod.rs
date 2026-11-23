@@ -20,20 +20,22 @@ use crate::ingestion::parse::{Payload, Target};
 #[serde(rename_all = "PascalCase", default)]
 pub struct InformacaoBase {
     /// The legislature this file documents.
-    pub detalhe_legislatura: Option<RawLegislatura>,
+    #[serde(rename = "DetalheLegislatura")]
+    pub legislature_detail: Option<RawLegislature>,
     /// Parliamentary groups: the served `partidos` list.
     #[serde(rename = "GruposParlamentares", alias = "gruposParlamentares")]
     #[serde(default, deserialize_with = "null_list")]
-    pub grupos_parlamentares: Vec<RawGroup>,
+    pub parliamentary_groups: Vec<RawGroup>,
     /// Everyone on the legislature's lists, substitutes included.
     #[serde(default, deserialize_with = "null_list")]
-    pub deputados: Vec<RawDeputy>,
+    #[serde(rename = "Deputados")]
+    pub deputies: Vec<RawDeputy>,
 }
 
 /// `DetalheLegislatura`: `{dtfim, dtini, id, sigla, siglaAntiga}`.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct RawLegislatura {
+pub struct RawLegislature {
     /// AR internal id, kept for audit; the row key is the sigla (see `rows`).
     pub id: Maybe,
     /// Roman sigla as published, e.g. `XVII`.
@@ -134,7 +136,7 @@ pub fn reference(payloads: &[Payload], target: &Target) -> Result<(ReferenceRows
 /// `deputado` + `mandato` rows, cross-checked against the biographic registry.
 pub fn deputies(payloads: &[Payload], target: &Target) -> Result<(DeputiesRows, Vec<String>), IngestError> {
     let base = informacao_base(payloads)?;
-    let registry: Option<BioRegistry> = match body_of(payloads, Source::RegistoBiografico) {
+    let registry: Option<BioRegistry> = match body_of(payloads, Source::BioRegistry) {
         Some(payload) => Some(root(&payload.text)?),
         None => None,
     };
@@ -143,7 +145,7 @@ pub fn deputies(payloads: &[Payload], target: &Target) -> Result<(DeputiesRows, 
 
 /// Decode the one family both entry points need.
 fn informacao_base(payloads: &[Payload]) -> Result<InformacaoBase, IngestError> {
-    let payload = body_of(payloads, Source::InformacaoBase).ok_or_else(|| {
+    let payload = body_of(payloads, Source::GroupInfo).ok_or_else(|| {
         IngestError::Parse("no InformacaoBase payload was fetched for this dataset".into())
     })?;
     root(&payload.text)

@@ -44,10 +44,10 @@ pub async fn upsert_partido<'e>(
 
 /// Write one reference replace inside the caller's transaction (FR-14).
 pub async fn write_reference(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<(), DbError> {
-    for l in &rows.legislaturas {
+    for l in &rows.legislatures {
         upsert_legislatura(&mut **tx, l).await?;
     }
-    for p in &rows.partidos {
+    for p in &rows.parties {
         upsert_partido(&mut **tx, p).await?;
     }
     Ok(())
@@ -56,7 +56,7 @@ pub async fn write_reference(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<()
 /// Insert-only legislature replace: the FK closure of a dataset run that did
 /// not include the `legislaturas` dataset. Existing rows keep the values the
 /// reference dataset authored (`DO NOTHING`), so freshness stays honest.
-pub async fn write_legislatura_closure(tx: &mut Tx<'_>, rows: &[Legislatura]) -> Result<(), DbError> {
+pub async fn write_legislature_closure(tx: &mut Tx<'_>, rows: &[Legislatura]) -> Result<(), DbError> {
     for l in rows {
         sqlx::query(
             "INSERT INTO legislatura (id, number, start_date, end_date) VALUES ($1, $2, $3, $4)
@@ -73,7 +73,7 @@ pub async fn write_legislatura_closure(tx: &mut Tx<'_>, rows: &[Legislatura]) ->
 }
 
 /// Insert-only party rows for the FK closure of the `deputados` replace.
-pub async fn write_partido_closure(tx: &mut Tx<'_>, rows: &[Partido]) -> Result<(), DbError> {
+pub async fn write_party_closure(tx: &mut Tx<'_>, rows: &[Partido]) -> Result<(), DbError> {
     for p in rows {
         sqlx::query(
             "INSERT INTO partido (id, acronym, name) VALUES ($1, $2, $3)
@@ -91,6 +91,6 @@ pub async fn write_partido_closure(tx: &mut Tx<'_>, rows: &[Partido]) -> Result<
 /// Reference closure of any dataset run: parties then legislatures (mandates
 /// reference both; `mandato.partido_id` is nullable so order is free).
 pub async fn write_closure(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<(), DbError> {
-    write_legislatura_closure(tx, &rows.legislaturas).await?;
-    write_partido_closure(tx, &rows.partidos).await
+    write_legislature_closure(tx, &rows.legislatures).await?;
+    write_party_closure(tx, &rows.parties).await
 }

@@ -99,8 +99,8 @@ pub async fn upsert_event<'e>(
 /// Write one iniciativas replace inside the caller's transaction (FR-14):
 /// parents first (FK order), then authors and trail events, then the vote
 /// rows (`votes::write_vote_rows`, which also needs the `iniciativa` parent).
-pub async fn write_iniciativas(tx: &mut Tx<'_>, rows: &InitiativeRows) -> Result<(), DbError> {
-    for i in &rows.iniciativas {
+pub async fn write_initiatives(tx: &mut Tx<'_>, rows: &InitiativeRows) -> Result<(), DbError> {
+    for i in &rows.initiatives {
         let conn = &mut **tx;
         upsert_iniciativa(conn, i).await?;
         write_children(&mut **tx, i).await?;

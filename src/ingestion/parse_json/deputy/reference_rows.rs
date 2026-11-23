@@ -8,7 +8,7 @@ use crate::domain::{Legislatura, Partido};
 use crate::ingestion::parse::roman_to_number;
 use crate::ingestion::parse_json::{Maybe, date, note, text};
 
-use super::{InformacaoBase, RawLegislatura};
+use super::{InformacaoBase, RawLegislature};
 use crate::ingestion::parse::Target;
 
 /// Reference rows: the legislature the file documents plus its group list.
@@ -20,8 +20,8 @@ use crate::ingestion::parse::Target;
 /// `legislatura.number` int the contract requires comes from the same value.
 pub(super) fn rows(base: &InformacaoBase, target: &Target) -> (ReferenceRows, Vec<String>) {
     let mut warnings = Vec::new();
-    let legislaturas = match base
-        .detalhe_legislatura
+    let legislatures = match base
+        .legislature_detail
         .as_ref()
         .and_then(|d| legislature_row(d, target))
     {
@@ -31,17 +31,17 @@ pub(super) fn rows(base: &InformacaoBase, target: &Target) -> (ReferenceRows, Ve
             Vec::new()
         }
     };
-    let partidos = base
-        .grupos_parlamentares
+    let parties = base
+        .parliamentary_groups
         .iter()
         .filter_map(|g| party_row(text(&g.sigla), text(&g.nome)))
         .collect();
-    (ReferenceRows { legislaturas, partidos }, warnings)
+    (ReferenceRows { legislatures, parties }, warnings)
 }
 
 /// One `Legislatura` row, numbered from the roman sigla and dated as stated.
-fn legislature_row(detail: &RawLegislatura, target: &Target) -> Option<Legislatura> {
-    let id = sigla_of(&detail.sigla, target);
+fn legislature_row(detail: &RawLegislature, target: &Target) -> Option<Legislatura> {
+    let id = label_of(&detail.sigla, target);
     let number = roman_to_number(&id)?;
     Some(Legislatura {
         id,
@@ -52,10 +52,10 @@ fn legislature_row(detail: &RawLegislatura, target: &Target) -> Option<Legislatu
 }
 
 /// Sigla to key a row by: the payload's own value, else the folder's.
-pub(super) fn sigla_of(value: &Maybe, target: &Target) -> String {
+pub(super) fn label_of(value: &Maybe, target: &Target) -> String {
     text(value)
         .map(|s| norm(&s).to_uppercase())
-        .unwrap_or_else(|| norm(&target.legislatura_id).to_uppercase())
+        .unwrap_or_else(|| norm(&target.legislature_id).to_uppercase())
 }
 
 /// `Partido` from a published acronym; id = normalized acronym (schema rule).

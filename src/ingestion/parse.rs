@@ -36,7 +36,7 @@ pub struct Payload {
 #[derive(Debug, Clone)]
 pub struct Target {
     /// Legislature the payloads cover, as the portal names it (`XVII`).
-    pub legislatura_id: String,
+    pub legislature_id: String,
     /// Open-data portal page for the family: every row's `source_url`.
     pub page_url: String,
 }
@@ -94,11 +94,14 @@ fn roman_value(letter: char) -> Option<i32> {
 }
 
 /// Parse every payload a dataset needs into rows, plus the human-readable
-/// warnings (skipped records, unmapped values) the CLI logs.
+/// warnings (skipped records, unmapped values) the CLI logs. `index` is the
+/// A4 deputy identity map for recorded divergers (empty index = every
+/// diverger is logged, never guessed).
 pub fn parse(
     dataset: Dataset,
     payloads: &[Payload],
     target: &Target,
+    index: &crate::ingestion::deputy_index::DeputyIndex,
 ) -> Result<(DatasetRows, Vec<String>), IngestError> {
     for p in payloads {
         if sniff(&p.text) == Format::Xml {
@@ -109,20 +112,20 @@ pub fn parse(
         }
     }
     let (rows, warnings) = match dataset {
-        Dataset::Legislaturas | Dataset::Partidos => {
+        Dataset::Legislatures | Dataset::Parties => {
             let (reference, warnings) = parse_json::reference(payloads, target)?;
             let rows = match dataset {
-                Dataset::Legislaturas => reference.only_legislaturas(),
-                _ => reference.only_partidos(),
+                Dataset::Legislatures => reference.only_legislatures(),
+                _ => reference.only_parties(),
             };
             (DatasetRows::Reference(rows), warnings)
         }
-        Dataset::Deputados => {
+        Dataset::Deputies => {
             let (rows, warnings) = parse_json::deputies(payloads, target)?;
             (DatasetRows::Deputies(rows), warnings)
         }
-        Dataset::Iniciativas => {
-            let (rows, warnings) = parse_json::initiatives(payloads, target)?;
+        Dataset::Initiatives => {
+            let (rows, warnings) = parse_json::initiatives(payloads, target, index)?;
             (DatasetRows::Initiatives(rows), warnings)
         }
     };
@@ -136,14 +139,14 @@ mod tests {
 
     fn target() -> Target {
         Target {
-            legislatura_id: "XVII".into(),
+            legislature_id: "XVII".into(),
             page_url: "https://example.invalid/p".into(),
         }
     }
 
     fn payloads(text: &str) -> Vec<Payload> {
         vec![Payload {
-            source: Source::Iniciativas,
+            source: Source::Initiatives,
             url: "https://example.invalid/x".into(),
             media: "text/plain".into(),
             text: text.into(),
@@ -164,7 +167,7 @@ mod tests {
 
     #[test]
     fn an_xml_payload_is_referred_to_t6_instead_of_guessing() {
-        let err = parse(Dataset::Iniciativas, &payloads("<root/>"), &target()).unwrap_err();
+        let err = parse(Dataset::Initiatives, &payloads("<root/>"), &target(), &crate::ingestion::deputy_index::DeputyIndex::default()).unwrap_err();
         assert!(matches!(err, IngestError::Parse(_)), "{err}");
     }
 

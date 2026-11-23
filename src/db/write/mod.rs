@@ -8,8 +8,8 @@
 //! transaction); dataset writers take `&mut Tx<'_>` so one dataset replace
 //! stays one transaction (FR-14 all-or-nothing).
 
-pub mod deputados;
-pub mod iniciativas;
+pub mod deputies;
+pub mod initiatives;
 pub mod reference;
 pub mod votes;
 
@@ -17,10 +17,10 @@ use sqlx::{PgPool, PgTransaction, Row};
 
 use crate::db::DbError;
 
-pub use deputados::{upsert_deputado, upsert_mandato};
-pub use iniciativas::{initiative_event_id, upsert_author, upsert_event, upsert_iniciativa};
+pub use deputies::{upsert_deputado, upsert_mandato};
+pub use initiatives::{initiative_event_id, upsert_author, upsert_event, upsert_iniciativa};
 pub use reference::{upsert_legislatura, upsert_partido};
-pub use votes::{upsert_votacao, upsert_votacao_partido, upsert_voto};
+pub use votes::{upsert_party_block_vote, upsert_votacao, upsert_voto};
 
 /// A live transaction; ingestion opens one with [`begin`] per dataset replace.
 pub type Tx<'c> = PgTransaction<'c>;
@@ -35,24 +35,24 @@ pub async fn begin(pool: &PgPool) -> Result<Tx<'static>, DbError> {
 pub async fn dataset_row_count<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     dataset: &str,
-    legislatura_id: &str,
+    legislature_id: &str,
 ) -> Result<i64, DbError> {
-    const LEGISLATURAS: &str = "SELECT count(*)::bigint AS n FROM legislatura";
-    const PARTIDOS: &str = "SELECT count(*)::bigint AS n FROM partido";
-    const DEPUTADOS: &str = "SELECT count(*)::bigint AS n FROM mandato WHERE legislatura_id = $1";
-    const INICIATIVAS: &str = "SELECT count(*)::bigint AS n FROM iniciativa WHERE legislatura_id = $1";
+    const LEGISLATURES_SQL: &str = "SELECT count(*)::bigint AS n FROM legislatura";
+    const PARTIES_SQL: &str = "SELECT count(*)::bigint AS n FROM partido";
+    const DEPUTIES_SQL: &str = "SELECT count(*)::bigint AS n FROM mandato WHERE legislatura_id = $1";
+    const INITIATIVES_SQL: &str = "SELECT count(*)::bigint AS n FROM iniciativa WHERE legislatura_id = $1";
     let (sql, scoped) = match dataset {
-        "legislaturas" => (LEGISLATURAS, false),
-        "partidos" => (PARTIDOS, false),
-        "deputados" => (DEPUTADOS, true),
-        "iniciativas" => (INICIATIVAS, true),
+        "legislaturas" => (LEGISLATURES_SQL, false),
+        "partidos" => (PARTIES_SQL, false),
+        "deputados" => (DEPUTIES_SQL, true),
+        "iniciativas" => (INITIATIVES_SQL, true),
         // Unknown dataset name: a caller bug, surfaced, never a silent count
         // of some other table.
         _ => return Err(DbError::Sqlx(sqlx::Error::RowNotFound)),
     };
     let mut q = sqlx::query(sql);
     if scoped {
-        q = q.bind(legislatura_id);
+        q = q.bind(legislature_id);
     }
     let row = q.fetch_one(tx).await?;
     Ok(row.get::<i64, _>("n"))

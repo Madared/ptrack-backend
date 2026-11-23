@@ -163,15 +163,17 @@ mod tests {
         #[derive(Debug, Default, Deserialize)]
         #[serde(rename_all = "PascalCase", default)]
         struct Tiny {
-            nome: Maybe,
+            #[serde(rename = "Nome")]
+            name: Maybe,
+            #[serde(rename = "Votacao")]
             #[serde(deserialize_with = "null_list")]
-            votacao: Vec<String>,
+            roll_calls: Vec<String>,
         }
         let parsed: Tiny = root(r#"{"Nome":"PSD","Votacao":null,"Unexpected":{"deep":[1,2]}}"#).unwrap();
-        assert_eq!(text(&parsed.nome).as_deref(), Some("PSD"));
-        assert!(parsed.votacao.is_empty());
+        assert_eq!(text(&parsed.name).as_deref(), Some("PSD"));
+        assert!(parsed.roll_calls.is_empty());
         let missing: Tiny = root("{}").unwrap();
-        assert_eq!(missing.nome, None);
+        assert_eq!(missing.name, None);
     }
 
     #[test]

@@ -13,7 +13,7 @@ use ptrack_backend::ingestion::parse::Target;
 use super::scratch::{EXPORT, PAGE};
 
 pub fn target() -> Target {
-    Target { legislatura_id: "XVII".into(), page_url: PAGE.into() }
+    Target { legislature_id: "XVII".into(), page_url: PAGE.into() }
 }
 
 pub fn prepared(dataset: Dataset, rows: ingest::DatasetRows) -> Prepared {
@@ -27,24 +27,24 @@ pub fn prepared(dataset: Dataset, rows: ingest::DatasetRows) -> Prepared {
     }
 }
 
-pub fn legislatura() -> Legislatura {
+pub fn legislature_row() -> Legislatura {
     Legislatura { id: "XVII".into(), number: 17, start_date: "2025-06-03".parse().unwrap(), end_date: None }
 }
 
-pub fn partido() -> Partido {
+pub fn party_row() -> Partido {
     Partido { id: "ps".into(), acronym: "PS".into(), name: "Partido Socialista".into() }
 }
 
 pub fn reference() -> ingest::DatasetRows {
     ingest::DatasetRows::Reference(ingest::ReferenceRows {
-        legislaturas: vec![legislatura()],
-        partidos: vec![partido()],
+        legislatures: vec![legislature_row()],
+        parties: vec![party_row()],
     })
 }
 
 pub fn deputies() -> ingest::DatasetRows {
     ingest::DatasetRows::Deputies(ingest::DeputiesRows {
-        deputados: vec![ingest::DeputadoRow {
+        deputies: vec![ingest::DeputyRow {
             person: Deputado { id: "d-1".into(), name: "Maria Silva".into() },
             source_url: Some(PAGE.into()),
         }],
@@ -55,7 +55,7 @@ pub fn deputies() -> ingest::DatasetRows {
             constituency: Some("Lisboa".into()),
             legislatura_id: "XVII".into(),
         }],
-        closure: ingest::ReferenceRows { legislaturas: vec![legislatura()], partidos: vec![partido()] },
+        closure: ingest::ReferenceRows { legislatures: vec![legislature_row()], parties: vec![party_row()] },
     })
 }
 
@@ -63,22 +63,25 @@ pub fn deputies() -> ingest::DatasetRows {
 /// with only party blocks, and a payload that also states one deputy ballot.
 pub fn initiatives(with_ballot: bool) -> ingest::DatasetRows {
     let mut rows = ingest::InitiativeRows {
-        iniciativas: vec![initiative()],
-        votacoes: vec![roll_call()],
-        votos: vec![],
+        initiatives: vec![initiative()],
+        roll_calls: vec![roll_call()],
+        ballots: vec![],
+        telemetry: ingest::SkipTelemetry::default(),
         party_votes: vec![
             party_block(VoteKind::Other, "PS", Some("A Favor")),
             party_block(VoteKind::Against, "PCP", None),
         ],
-        closure: vec![legislatura()],
+        closure: vec![legislature_row()],
     };
     if with_ballot {
-        rows.votos.push(VoteRecord {
+        rows.ballots.push(VoteRecord {
             votacao_id: "190001".into(),
             deputado_id: "d-1".into(),
             vote: VoteKind::Favorable,
             raw_vote: None,
             party_acronym: Some("PS".into()),
+            vote_source: ptrack_backend::domain::BallotSource::RollCall,
+            provenance: None,
         });
     }
     ingest::DatasetRows::Initiatives(rows)
@@ -89,7 +92,7 @@ pub fn initiatives(with_ballot: bool) -> ingest::DatasetRows {
 pub fn initiatives_dangling() -> ingest::DatasetRows {
     let mut rows = initiatives(true);
     if let ingest::DatasetRows::Initiatives(data) = &mut rows {
-        data.votos.get_mut(0).unwrap().deputado_id = "does-not-exist".into();
+        data.ballots.get_mut(0).unwrap().deputado_id = "does-not-exist".into();
     }
     rows
 }
@@ -130,7 +133,7 @@ fn roll_call() -> ingest::RollCallRow {
             source_url: Some("https://debates.parlamento.pt/catalogo/x".into()),
         },
         outcome: ingest::VoteOutcome {
-            unanime: Some(true),
+            unanimous: Some(true),
             meeting: Some("27".into()),
             meeting_type: Some("RP".into()),
             publication: Some("DAR I série n.º 48 de 2026-03-10".into()),
@@ -141,10 +144,34 @@ fn roll_call() -> ingest::RollCallRow {
 
 fn party_block(vote: VoteKind, party: &str, raw: Option<&str>) -> ingest::PartyVoteRow {
     ingest::PartyVoteRow {
-        votacao_id: "190001".into(),
-        party_key: party.into(),
+        roll_call_id: "190001".into(),
+        party_acronym: party.into(),
         vote,
         raw_vote: raw.map(str::to_string),
         member_count: None,
     }
+}
+
+/// The A4 shape: the same replace with one full-nominal ballot AND one
+/// printed diverger on a second roll call — provenance set, vote_source
+/// `recorded_divergence`, and one skip counted for the run summary.
+pub fn initiatives_diverging() -> ingest::DatasetRows {
+    let mut base = match initiatives(true) {
+        ingest::DatasetRows::Initiatives(r) => r,
+        _ => panic!(),
+    };
+    let mut second = roll_call();
+    second.vote.id = "190004".into();
+    base.roll_calls.push(second);
+    base.ballots.push(VoteRecord {
+        votacao_id: "190004".into(),
+        deputado_id: "d-1".into(),
+        vote: VoteKind::Against,
+        raw_vote: None,
+        party_acronym: Some("PS".into()),
+        vote_source: ptrack_backend::domain::BallotSource::RecordedDivergence,
+        provenance: Some("Maria Silva (PS) under \"Contra\"".into()),
+    });
+    base.telemetry.skip(ingest::SkipTelemetry::UNKNOWN_DEPUTY, "Ninguém (PS)");
+    ingest::DatasetRows::Initiatives(base)
 }

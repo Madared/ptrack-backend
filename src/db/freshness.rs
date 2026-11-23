@@ -21,29 +21,53 @@ pub struct DatasetFreshness {
 
 /// Record one successful dataset replace for `(dataset, legislature_id)`.
 ///
-/// `row_count` is informational; the timestamp is DB-generated (`now()`) so
-/// writer clocks cannot skew freshness. Takes any executor: pass the open
-/// transaction so freshness commits with the data (FR-14).
+/// `row_count` is the PRIMARY-entity count (A4 §5, unchanged meaning); the
+/// timestamp is DB-generated (`now()`) so writer clocks cannot skew
+/// freshness. `row_count_detail` is the A4 granularity object (jsonb),
+/// written in the SAME statement, hence the same transaction (FR-14). Takes
+/// any executor: pass the open transaction so freshness commits with the
+/// data.
 pub async fn upsert_freshness<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     dataset: &str,
     legislature_id: &str,
     source_url: &str,
     row_count: i32,
+    row_count_detail: &serde_json::Value,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO ingestion_freshness (dataset, legislature_id, last_success_at, source_url, row_count)
-         VALUES ($1, $2, now(), $3, $4)
+        "INSERT INTO ingestion_freshness (dataset, legislature_id, last_success_at, source_url,
+                                         row_count, row_count_detail)
+         VALUES ($1, $2, now(), $3, $4, $5)
          ON CONFLICT (dataset, legislature_id)
-         DO UPDATE SET last_success_at = now(), source_url = $3, row_count = $4",
+         DO UPDATE SET last_success_at = now(), source_url = $3, row_count = $4,
+                       row_count_detail = $5",
     )
     .bind(dataset)
     .bind(legislature_id)
     .bind(source_url)
     .bind(row_count)
+    .bind(row_count_detail)
     .execute(tx)
     .await?;
     Ok(())
+}
+
+/// The A4 §3 identity source: every stated name of one legislature with its
+/// group acronym, from ONE query (NFR-8: the divergence parser never hits
+/// the database per name). `deputado ⋈ mandato ⋈ partido`; the legacy t1
+/// table names are referenced as-is until the t1b sweep renames them.
+pub async fn deputy_index_rows(pool: &PgPool) -> Result<Vec<crate::db::ingest::DeputyIndexRow>, DbError> {
+    let rows = sqlx::query_as::<_, crate::db::ingest::DeputyIndexRow>(
+        "SELECT m.legislature_id AS legislature_id, d.name_norm, p.acronym, d.id AS deputy_id
+         FROM deputado d
+         JOIN mandato m ON m.deputado_id = d.id
+         LEFT JOIN partido p ON p.id = m.partido_id
+         ORDER BY d.id",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
 }
 
 /// `meta.attribution.data_as_of`: the most recent successful ingestion of
