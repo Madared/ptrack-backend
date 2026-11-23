@@ -92,6 +92,13 @@ pub fn ok_page(
     envelope(data, attribution, Some(pagination))
 }
 
+/// Json_of serializes any DTO tree into an envelope `data` value; a
+/// serialization fault maps to the FR-3 500 (guard: no `unwrap` on the
+/// request path). Single point shared by every live endpoint module.
+pub fn json_of<T: Serialize>(value: T) -> Result<Value, ApiError> {
+    serde_json::to_value(value).map_err(|_| ApiError::Internal)
+}
+
 /// Envelope is the single serialization point for 2xx bodies (§2, shared rule
 /// "only api::envelope serializes meta").
 fn envelope(
