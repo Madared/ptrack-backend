@@ -1,0 +1,93 @@
+//! FR-6 vote vocabulary and the raw→normalized AR mapping table
+//! (tech-lead decision 6: this table lives here and nowhere else).
+
+/// Normalized vote outcome per the API contract §4.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VoteKind {
+    /// Voted in favor.
+    Favorable,
+    /// Voted against.
+    Against,
+    /// Abstained from voting.
+    Abstention,
+    /// Recorded as not present.
+    Absent,
+    /// Unmappable AR value; the original string is kept in `raw_vote`.
+    Other,
+}
+
+impl VoteKind {
+    /// The contract spelling of this variant (§4 vocabulary).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            VoteKind::Favorable => "favorable",
+            VoteKind::Against => "against",
+            VoteKind::Abstention => "abstention",
+            VoteKind::Absent => "absent",
+            VoteKind::Other => "other",
+        }
+    }
+
+    /// Map an AR raw vote string onto the vocabulary.
+    ///
+    /// Applies `norm()`, drops non-alphanumeric decoration (AR wraps values
+    /// in `«…»`), then matches the binding prefix/contains table. Anything
+    /// else — including the empty string — is `Other` with the original
+    /// value returned as `raw_vote`; mapped kinds return `None`.
+    pub fn from_raw(ar: &str) -> (VoteKind, Option<String>) {
+        let cleaned: String = crate::domain::norm::norm(ar)
+            .chars()
+            .filter(|c| c.is_alphanumeric() || c.is_whitespace())
+            .collect();
+        let vote = if cleaned.starts_with("favoravel") {
+            VoteKind::Favorable
+        } else if cleaned.contains("contra") || cleaned.contains("desfavoravel") {
+            VoteKind::Against
+        } else if cleaned.starts_with("abst") || cleaned.starts_with("isento") {
+            VoteKind::Abstention
+        } else if cleaned.contains("ausente")
+            || cleaned.contains("faltou")
+            || cleaned.contains("falta")
+            || cleaned.contains("nao votou")
+        {
+            VoteKind::Absent
+        } else {
+            return (VoteKind::Other, Some(ar.to_owned()));
+        };
+        (vote, None)
+    }
+}
+
+/// One roll-call event (table `votacao`); an iniciativa may have several.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RollCallVote {
+    /// Opaque AR id (AD-6).
+    pub id: String,
+    /// Iniciativa this roll-call votes on.
+    pub iniciativa_id: String,
+    /// Legislature the roll-call happened in.
+    pub legislatura_id: String,
+    /// Date of the vote.
+    pub vote_date: chrono::NaiveDate,
+    /// Optional roll-call title.
+    pub title: Option<String>,
+    /// Optional AR result string, passed through (values are Portuguese).
+    pub result: Option<String>,
+    /// Optional source URL for audit (FR-8).
+    pub source_url: Option<String>,
+}
+
+/// One ballot within a roll call (contract §5.8 row).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoteRecord {
+    /// Roll call this ballot belongs to.
+    pub votacao_id: String,
+    /// Voting deputy.
+    pub deputado_id: String,
+    /// Normalized outcome (FR-6).
+    pub vote: VoteKind,
+    /// Original AR value, present only when `vote` is `Other` (§4).
+    pub raw_vote: Option<String>,
+    /// Party affiliation at vote time (acronym, may drift from the mandate).
+    pub party_acronym: Option<String>,
+}
