@@ -5,7 +5,6 @@
 mod reference;
 #[allow(dead_code)] // removed when t3 adds deputado list/detail reads
 mod deputados;
-#[allow(dead_code)] // removed when t4 adds iniciativa list/detail reads
-mod iniciativas;
+pub mod iniciativas; // t2: filter_catalogs (used by api::meta); t4 appends its own reads
 #[allow(dead_code)] // removed when t3 adds per-deputado vote reads
 mod votes;

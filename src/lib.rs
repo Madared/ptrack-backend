@@ -1,6 +1,6 @@
+pub mod api;
 pub mod db;
 pub mod domain;
-pub mod router;
 pub mod state;
 
 // Kept as a trivial library surface marker for now.
