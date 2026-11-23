@@ -30,13 +30,17 @@ this repo talks to the database; the two consumer apps depend only on
 | `cargo test` | Run the test suite (no live Postgres needed — the pool is lazy) |
 | `cargo run` | Serve the API on **`:8080`** (`0.0.0.0:8080`) |
 
-Operational endpoints today (scaffold):
+Operational endpoints today:
 
-- `GET /readyz` — `200` with a live Postgres, `503` otherwise (graceful; the pool
-  uses `connect_lazy` + a 3 s acquire timeout so it fails fast).
-- `GET /hello` — scaffold stub, returns `{"message":"hello"}`.
+- `GET /readyz` — `200` iff the schema is migrated AND `SELECT 1` passes; `503`
+  otherwise (FR-14, NFR-10; the pool is `connect_lazy` + 3 s acquire timeout and
+  migrations run in a background retry task, so the server boots and stays up
+  even with Postgres down — A1).
+- `GET /api/v1/...` — the contract surface (§6); every request answers `503
+  service_unavailable` JSON until migrations complete (`api::gate`).
+- `GET /hello` is gone (scaffold removed with t2).
 
-Once the contract lands, all API routes live under `http://localhost:8080/api/v1`
+All API routes live under `http://localhost:8080/api/v1`
 (`/readyz` stays unversioned and ops-only).
 
 ## Environment
