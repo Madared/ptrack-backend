@@ -44,8 +44,10 @@ async fn seed(pool: &PgPool) {
 
 async fn migrations_are_applied_once(pool: &PgPool) {
     db::run_migrations(pool).await.unwrap();
+    let after_first = count(pool, "_sqlx_migrations").await;
     db::run_migrations(pool).await.unwrap(); // re-run: no-op
-    assert_eq!(count(pool, "_sqlx_migrations").await, 2, "exactly 0001+0002 after double boot");
+    assert_eq!(count(pool, "_sqlx_migrations").await, after_first, "re-running applies nothing new");
+    assert!(after_first >= 2, "t1's 0001+0002 are present (later items append more: t5 adds 0050)");
 }
 
 async fn empty_freshness_is_none(pool: &PgPool) {

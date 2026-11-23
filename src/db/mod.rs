@@ -3,6 +3,7 @@
 //! `write`/`raw_cache`/`freshness` for transactional ingestion runs.
 
 pub mod freshness;
+pub mod ingest;
 pub mod pool;
 pub mod raw_cache;
 pub mod read;
@@ -11,6 +12,7 @@ pub mod write;
 pub use freshness::{data_as_of, dataset_freshness, upsert_freshness, DatasetFreshness};
 pub use pool::{create_pool, migration_task, probe, run_migrations};
 pub use raw_cache::{latest_raw_for, store_raw_fetch, RawFetch};
+pub use write::{begin, dataset_row_count};
 
 /// Thin wrapper over the two database error sources (STYLE: hand-written,
 /// `thiserror`-free; consumers map this to their own error types).

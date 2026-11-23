@@ -1,7 +1,9 @@
 //! FR-31 freshness: `ingestion_freshness` upsert/read (tech-lead decision 4).
-//! Owned by t1; t5 calls `upsert_freshness` inside the data-replace transaction.
+//! t1 declared the table and the pool-based readers; t5 finishes the writer so
+//! it runs inside the dataset transaction (FR-14: data and freshness commit
+//! together) and adds the NFR-9 run-interval read.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use sqlx::PgPool;
 
 use crate::db::DbError;
@@ -20,9 +22,10 @@ pub struct DatasetFreshness {
 /// Record one successful dataset replace for `(dataset, legislature_id)`.
 ///
 /// `row_count` is informational; the timestamp is DB-generated (`now()`) so
-/// writer clocks cannot skew freshness.
-pub async fn upsert_freshness(
-    pool: &PgPool,
+/// writer clocks cannot skew freshness. Takes any executor: pass the open
+/// transaction so freshness commits with the data (FR-14).
+pub async fn upsert_freshness<'e>(
+    tx: impl sqlx::PgExecutor<'e>,
     dataset: &str,
     legislature_id: &str,
     source_url: &str,
@@ -38,7 +41,7 @@ pub async fn upsert_freshness(
     .bind(legislature_id)
     .bind(source_url)
     .bind(row_count)
-    .execute(pool)
+    .execute(tx)
     .await?;
     Ok(())
 }
@@ -65,4 +68,57 @@ pub async fn dataset_freshness(pool: &PgPool) -> Result<Vec<DatasetFreshness>, D
     .fetch_all(pool)
     .await?;
     Ok(rows)
+}
+
+/// NFR-9 run gate: the most recent success of one dataset, if any.
+///
+/// `Ok(None)` means the dataset has never been ingested, so a run is always
+/// allowed; the caller compares the rest against
+/// `PTRACK_INGEST_MIN_INTERVAL_HOURS`.
+pub async fn last_success_at(
+    pool: &PgPool,
+    dataset: &str,
+) -> Result<Option<DateTime<Utc>>, DbError> {
+    let row: (Option<DateTime<Utc>>,) = sqlx::query_as(
+        "SELECT MAX(last_success_at) FROM ingestion_freshness WHERE dataset = $1",
+    )
+    .bind(dataset)
+    .fetch_one(pool)
+    .await?;
+    Ok(row.0)
+}
+
+/// True when the dataset succeeded less than `min_interval` ago (NFR-9):
+/// refuse the run and perform no HTTP fetch at all. Pure, unit-tested.
+pub fn interval_blocks(last: Option<DateTime<Utc>>, now: DateTime<Utc>, min: Duration) -> bool {
+    match last {
+        Some(at) => now - at < min,
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(secs: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, 0).expect("valid ts")
+    }
+
+    #[test]
+    fn never_ingested_dataset_is_never_blocked() {
+        assert!(!interval_blocks(None, at(1_000_000), Duration::hours(24)));
+    }
+
+    #[test]
+    fn success_inside_the_interval_blocks_a_rerun() {
+        let now = at(1_000_000);
+        assert!(interval_blocks(Some(now - Duration::hours(2)), now, Duration::hours(24)));
+    }
+
+    #[test]
+    fn success_outside_the_interval_allows_the_rerun() {
+        let now = at(1_000_000);
+        assert!(!interval_blocks(Some(now - Duration::hours(25)), now, Duration::hours(24)));
+    }
 }

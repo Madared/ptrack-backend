@@ -1,7 +1,9 @@
 //! FR-8 audit trail: every fetched payload cached raw with its source URL
-//! and fetch timestamp, content-hash deduped. Owned by t1; consumed by t5.
+//! and fetch timestamp, content-hash deduped. t1 declared the table and the
+//! writers; t5 (this item) uses them and adds the read-through lookup the
+//! NFR-9 cache policy needs plus the optional retention prune.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
@@ -86,4 +88,71 @@ pub async fn latest_raw_for(
     .fetch_optional(pool)
     .await?;
     Ok(row)
+}
+
+/// Most recently cached payload for one exact URL (a rotated token is a
+/// different URL, so a hit here means the same address was already fetched).
+pub async fn latest_raw_for_url(
+    pool: &PgPool,
+    dataset: &str,
+    source_url: &str,
+) -> Result<Option<RawFetch>, DbError> {
+    let row = sqlx::query_as::<_, RawFetch>(
+        "SELECT id, dataset, legislatura_id, source_url, fetched_at, sha256, media, payload
+         FROM raw_fetch
+         WHERE dataset = $1 AND source_url = $2
+         ORDER BY fetched_at DESC, id DESC
+         LIMIT 1",
+    )
+    .bind(dataset)
+    .bind(source_url)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row)
+}
+
+/// Cached payload for a dataset (+legislature) no older than `max_age`, the
+/// read-through reuse that keeps re-runs off the network (NFR-9).
+///
+/// The scope is matched EXACTLY (`IS NOT DISTINCT FROM`): a listing page and
+/// that page's own folder listing share a label and differ only by scope, so
+/// a loose match would hand the caller a folder listing where it asked for
+/// the parent page (found by the first live run against the portal).
+pub async fn fresh_raw_within(
+    pool: &PgPool,
+    dataset: &str,
+    legislature_id: Option<&str>,
+    max_age: Duration,
+    now: DateTime<Utc>,
+) -> Result<Option<RawFetch>, DbError> {
+    let cutoff = now - max_age;
+    let row = sqlx::query_as::<_, RawFetch>(
+        "SELECT id, dataset, legislatura_id, source_url, fetched_at, sha256, media, payload
+         FROM raw_fetch
+         WHERE dataset = $1 AND legislatura_id IS NOT DISTINCT FROM $2 AND fetched_at >= $3
+         ORDER BY fetched_at DESC, id DESC
+         LIMIT 1",
+    )
+    .bind(dataset)
+    .bind(legislature_id)
+    .bind(cutoff)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row)
+}
+
+/// Apply the `PTRACK_RAW_RETENTION` policy: `None` keeps everything (the
+/// default), `Some(days)` drops audit rows older than that many days.
+///
+/// `raw_fetch` is an internal audit table, not a served dataset, so pruning it
+/// never touches the last-good snapshot (FR-14).
+pub async fn prune_raw_cache(pool: &PgPool, keep_days: Option<i32>) -> Result<u64, DbError> {
+    let Some(days) = keep_days else {
+        return Ok(0);
+    };
+    let result = sqlx::query("DELETE FROM raw_fetch WHERE fetched_at < now() - make_interval(days => $1)")
+        .bind(days)
+        .execute(pool)
+        .await?;
+    Ok(result.rows_affected())
 }
