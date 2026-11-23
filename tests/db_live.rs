@@ -95,7 +95,7 @@ async fn upserts_are_idempotent(pool: &PgPool) {
     assert_eq!(count(pool, "iniciativa_event").await, 1);
 
     let v = VoteRecord { votacao_id: "v-1".into(), deputado_id: "d-1".into(),
-        vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()), vote_source: ptrack_backend::domain::BallotSource::RollCall, provenance: None };
+        vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()), vote_source: ptrack_backend::domain::BallotSource::RollCall, provenance: None, name_key: ptrack_backend::domain::NameKey::Full };
     write::upsert_voto(&*pool, &v).await.unwrap();
     write::upsert_voto(&*pool, &v).await.unwrap();
     assert_eq!(count(pool, "voto").await, 2, "re-inserted identical voto adds nothing");

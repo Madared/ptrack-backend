@@ -23,14 +23,15 @@ const PARTY_BLOCK_SQL: &str = "INSERT INTO party_block_votes (roll_call_id, part
          ON CONFLICT (roll_call_id, party_acronym, vote)
          DO UPDATE SET raw_vote = $4, member_count = $5";
 
-/// Ballots carry their carrier (`vote_source`, A4) and, for a recorded
-/// divergence, the verbatim printed fragment (`provenance`). The
+/// Ballots carry their carrier (`vote_source`, A4), the name key that
+/// resolved them (`name_key`, A4.1) and, for a recorded divergence, the
+/// verbatim printed fragment (`provenance`). The
 /// `(vote='other') = (raw_vote IS NOT NULL)` CHECK is untouched.
 const BALLOT_SQL: &str = "INSERT INTO voto (votacao_id, deputado_id, vote, raw_vote, party_acronym,
-                vote_source, provenance)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+                vote_source, provenance, name_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (votacao_id, deputado_id) DO UPDATE SET vote = $3, raw_vote = $4,
-             party_acronym = $5, vote_source = $6, provenance = $7";
+             party_acronym = $5, vote_source = $6, provenance = $7, name_key = $8";
 
 /// Upsert a roll-call event with its published outcome columns (A3).
 pub async fn upsert_votacao<'e>(
@@ -85,6 +86,7 @@ pub async fn upsert_voto<'e>(tx: impl sqlx::PgExecutor<'e>, v: &VoteRecord) -> R
         .bind(v.party_acronym.as_deref())
         .bind(v.vote_source.as_str())
         .bind(v.provenance.as_deref())
+        .bind(v.name_key.as_str())
         .execute(tx)
         .await?;
     Ok(())

@@ -39,16 +39,23 @@ pub fn initiatives(file: &str) -> Vec<Payload> {
 pub fn index() -> ptrack_backend::ingestion::deputy_index::DeputyIndex {
     use ptrack_backend::db::ingest::DeputyIndexRow;
     use ptrack_backend::ingestion::deputy_index::DeputyIndex;
-    let row = |name: &str, acronym: &str, id: &str| DeputyIndexRow {
+    let row = |name: &str, short: Option<&str>, acronym: &str, id: &str| DeputyIndexRow {
         legislature_id: "XVII".into(),
         name_norm: name.into(),
+        short_name_norm: short.map(str::to_string),
         acronym: Some(acronym.into()),
         deputy_id: id.into(),
     };
     DeputyIndex::build(vec![
-        row("maria silva", "PS", "950001"),
-        row("joao neves", "PS", "950002"),
-        row("rui rocha", "IL", "950003"),
-        row("pedro vaz", "PS", "950004"),
+        row("maria silva", None, "PS", "950001"),
+        row("joao neves", None, "PS", "950002"),
+        // The live XVII shape: `detalhe` prints the parliamentary name, the
+        // official name is a different string entirely (A4.1).
+        row("rui nuno oliveira garcia da rocha", Some("rui rocha"), "IL", "950003"),
+        row("pedro vaz", None, "PS", "950004"),
+        // A4.1 1c.3 conflict: "Ana Costa" is one person's official name and
+        // another person's published parliamentary name.
+        row("ana costa", None, "BE", "950005"),
+        row("other person", Some("ana costa"), "BE", "950006"),
     ])
 }

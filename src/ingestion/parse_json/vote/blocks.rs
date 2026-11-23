@@ -191,6 +191,7 @@ pub(super) fn ballots_of(roll_call_id: &str, vote: &RawRollCall, rows: &mut Init
             party_acronym: text(&ballot.acronym),
             vote_source: crate::domain::BallotSource::RollCall,
             provenance: None,
+            name_key: crate::domain::NameKey::default(),
         });
     }
 }

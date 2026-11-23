@@ -91,12 +91,18 @@ fn pair(
         return None;
     }
     let name = named(deputy, skipped)?;
+    let short = parliamentary_name(deputy, &name);
     Some((
         DeputyRow {
             person: Deputado { id: id.clone(), name: name.clone() },
             // No current-family payload publishes a per-deputy page URL, so
             // the row is stored without one instead of a guessed address (A3).
             source_url: None,
+            // A4.1 ruling 1b: the published short name is stored ONLY where
+            // DepNomeParlamentar states it and it genuinely differs; it is
+            // internal identity data, never served (FR-10, AD-3).
+            short_name: short.clone(),
+            short_name_source: short.as_ref().map(|_| "informacao_base".to_string()),
         },
         DeputadoMandate {
             deputado_id: id,
@@ -106,6 +112,14 @@ fn pair(
             legislatura_id: target.legislature_id.clone(),
         },
     ))
+}
+
+/// The `DepNomeParlamentar` value, kept only when published AND different
+/// from the official name after `norm()` (A4.1: equal spellings would make
+/// the second index key a duplicate of the first).
+fn parliamentary_name(deputy: &RawDeputy, official: &str) -> Option<String> {
+    let short = text(&deputy.dep_nome_parlamentar)?;
+    (norm(&short) != norm(official)).then_some(short)
 }
 
 /// Published name: full name, else the parliamentary name, else the record is

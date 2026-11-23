@@ -12,12 +12,14 @@ fn index() -> DeputyIndex {
         DeputyIndexRow {
             legislature_id: "XVII".into(),
             name_norm: "maria silva".into(),
+            short_name_norm: None,
             acronym: Some("PS".into()),
             deputy_id: "101".into(),
         },
         DeputyIndexRow {
             legislature_id: "XVII".into(),
-            name_norm: "rui rocha".into(),
+            name_norm: "rui nuno oliveira garcia da rocha".into(),
+            short_name_norm: Some("rui rocha".into()),
             acronym: Some("IL".into()),
             deputy_id: "102".into(),
         },

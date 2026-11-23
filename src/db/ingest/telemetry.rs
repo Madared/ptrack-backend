@@ -33,6 +33,9 @@ impl SkipTelemetry {
     /// A4 reason code: the printed acronym contradicts every candidate of
     /// that name; the row is never re-attributed to another group.
     pub const PARTY_MISMATCH: &str = "party_mismatch";
+    /// A4.1 reason code: both name keys match, but different deputies; the
+    /// row is skipped with both ids in the example, never picked.
+    pub const CONFLICTING_NAME_KEY: &str = "conflicting_name_key";
 
     /// True when no item was skipped.
     pub fn is_empty(&self) -> bool {

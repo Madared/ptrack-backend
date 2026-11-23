@@ -8,6 +8,8 @@ use crate::domain::norm::norm;
 use crate::domain::DeputadoMandate;
 
 /// Upsert a deputy person row; `name_norm` is derived via `domain::norm`.
+/// The A4.1 short-name columns are written by [`upsert_deputy_identity`]
+/// beside it - this entry point keeps the surface t1 declared unchanged.
 pub async fn upsert_deputado<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     id: &str,
@@ -22,6 +24,32 @@ pub async fn upsert_deputado<'e>(
     .bind(name)
     .bind(norm(name))
     .bind(source_url)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// Write the A4.1 parliamentary-name identity columns (migration 0052) on
+/// an EXISTING person row: a plain UPDATE, because Postgres checks NOT NULL
+/// on the insert tuple of a partial-column upsert before conflict
+/// arbitration - the short columns may only ever accompany a row the person
+/// writer already created (`write_deputies` runs that first, FR-14 order).
+/// Stored only where the AR published a short name that genuinely differs
+/// (`roster::parliamentary_name` enforced the norm() inequality, so an equal
+/// spelling lands NULL and the second index key never duplicates the
+/// first). Internal matching data, never served (FR-10, AD-3).
+pub async fn set_deputy_identity<'e>(
+    tx: impl sqlx::PgExecutor<'e>,
+    row: &crate::db::ingest::DeputyRow,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE deputado SET short_name = $2, short_name_norm = $3, short_name_source = $4
+         WHERE id = $1",
+    )
+    .bind(&row.person.id)
+    .bind(row.short_name.as_deref())
+    .bind(row.short_name.as_deref().map(|s| norm(s)))
+    .bind(row.short_name_source.as_deref())
     .execute(tx)
     .await?;
     Ok(())
@@ -49,8 +77,8 @@ pub async fn upsert_mandato<'e>(
 /// persons first, then mandates (both reference the person row).
 pub async fn write_deputies(tx: &mut Tx<'_>, rows: &DeputiesRows) -> Result<(), DbError> {
     for d in &rows.deputies {
-        let conn = &mut **tx;
-        upsert_deputado(conn, &d.person.id, &d.person.name, d.source_url.as_deref()).await?;
+        upsert_deputado(&mut **tx, &d.person.id, &d.person.name, d.source_url.as_deref()).await?;
+        set_deputy_identity(&mut **tx, d).await?;
     }
     for m in &rows.mandates {
         let conn = &mut **tx;

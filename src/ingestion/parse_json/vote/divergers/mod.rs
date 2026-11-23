@@ -68,7 +68,7 @@ pub(super) fn diverger_rows(
             continue;
         }
         match index.resolve(legislature_id, name, acronym) {
-            Resolution::Unique(candidate) => rows.ballots.push(VoteRecord {
+            Resolution::Unique { candidate, key } => rows.ballots.push(VoteRecord {
                 votacao_id: roll_call_id.to_string(),
                 deputado_id: candidate.deputy_id,
                 vote: VoteKind::from_raw(label).0,
@@ -76,13 +76,23 @@ pub(super) fn diverger_rows(
                 party_acronym: Some(acronym.clone()),
                 vote_source: BallotSource::RecordedDivergence,
                 provenance: Some(provenance_of(printed, label)),
+                name_key: key,
             }),
             Resolution::Unknown => telemetry.skip(SkipTelemetry::UNKNOWN_DEPUTY, printed),
             Resolution::Ambiguous => telemetry.skip(SkipTelemetry::AMBIGUOUS_NAME, printed),
             Resolution::PartyMismatch => telemetry.skip(SkipTelemetry::PARTY_MISMATCH, printed),
+            // A4.1 1c.3: both spellings resolve to different people; the
+            // ids go into the example fragment for the gap report.
+            Resolution::Conflicting { full_id, short_id } => telemetry.skip(
+                SkipTelemetry::CONFLICTING_NAME_KEY,
+                &format!("{printed} -> full {full_id} vs short {short_id}"),
+            ),
         }
     }
 }
+
+/// The name key is recorded per row (A4.1); `NameKey::Full` is the default
+/// so a roll-call ballot (cad ids, no name lookup) never misstates a match.
 
 /// The provenance sentence: the printed fragment and the label it appeared
 /// under, verbatim (A4 §4). Everything else about the row is derived.

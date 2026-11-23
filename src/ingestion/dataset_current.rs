@@ -35,6 +35,9 @@ pub struct Report {
     pub warnings: Vec<String>,
     /// A4 skip telemetry, one line per non-zero reason code (AC11).
     pub skips: Vec<String>,
+    /// A4.1 resolution breakdown line (`resolved_by`), printed beside the
+    /// skip lines so the resolution rate of printed names is visible.
+    pub resolved: Vec<String>,
 }
 
 /// A parsed, not yet written dataset replace: the unit `dataset_current`
@@ -100,6 +103,7 @@ impl Prepared {
             files: self.files,
             warnings: self.warnings.clone(),
             skips: crate::db::ingest::skip_summary_lines(&self.rows),
+            resolved: crate::db::ingest::resolution_summary_lines(&self.rows),
         })
     }
 }
@@ -110,8 +114,10 @@ pub async fn run(pool: &PgPool, cache: &mut Cache, options: &Options) -> Result<
     let mut reports = Vec::new();
     for dataset in &options.datasets {
         cache.check_interval(dataset.as_str(), options.force).await?;
-        let index = load_index(pool, *dataset).await;
-        let prepared = prepare(cache, *dataset, options.legislature, &index).await?;
+        let mut notes = Vec::new();
+        let index = load_index(pool, *dataset, &mut notes).await;
+        let mut prepared = prepare(cache, *dataset, options.legislature, &index).await?;
+        prepared.warnings.extend(notes);
         prepared.guard_wipe(pool).await?;
         reports.push(prepared.replace(pool, options.dry_run).await?);
     }
@@ -123,15 +129,27 @@ pub async fn run(pool: &PgPool, cache: &mut Cache, options: &Options) -> Result<
 
 /// A4: the identity index is ONE query, built when the initiatives dataset
 /// runs — after the deputies replace committed, so this run resolves its own
-/// names. A read failure is not fatal: an empty index degrades every
-/// diverger to a logged `unknown_deputy` skip (A4 §3).
-async fn load_index(pool: &PgPool, dataset: Dataset) -> DeputyIndex {
+/// names. A read failure is not fatal but is LOUD: it degrades every
+/// diverger to a logged `unknown_deputy` skip (A4 §3), and the cause is
+/// reported, never swallowed (measured twice on the live run).
+async fn load_index(pool: &PgPool, dataset: Dataset, notes: &mut Vec<String>) -> DeputyIndex {
     if dataset != Dataset::Initiatives {
         return DeputyIndex::default();
     }
     match db::freshness::deputy_index_rows(pool).await {
+        Ok(rows) if rows.is_empty() => {
+            notes.push(
+                "deputy identity index empty: no deputies ingested for this run, \
+                 every printed name is skipped as unknown_deputy (A4.1 graceful degradation)"
+                    .to_string(),
+            );
+            DeputyIndex::default()
+        }
         Ok(rows) => DeputyIndex::build(rows),
-        Err(_) => DeputyIndex::default(),
+        Err(e) => {
+            notes.push(format!("deputy identity index query failed, divergers skipped: {e}"));
+            DeputyIndex::default()
+        }
     }
 }
 

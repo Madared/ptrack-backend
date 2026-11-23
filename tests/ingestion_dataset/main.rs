@@ -165,4 +165,34 @@ async fn live_dataset_replace_suite() {
 
     // 14. A4 §3: the index path inserts NO person. Deputies unchanged.
     assert_eq!(count(&pool, "deputado").await, 1, "a detalhe name never creates a deputy");
+
+    // 15. A4.1: the short-name columns hold only genuinely different
+    // published spellings, and name_key states the matched key on the
+    // diverger row (machine-readable identity audit).
+    let (equal_keys, short_rows): (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE short_name_norm IS NOT NULL AND short_name_norm = name_norm),
+                count(*) FILTER (WHERE short_name_norm IS NOT NULL) FROM deputado",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(equal_keys, 0, "an equal spelling is never stored (A4.1 1b)");
+    assert_eq!(short_rows, 1, "the published short name is stored");
+    let (key,): (String,) = sqlx::query_as(
+        "SELECT name_key FROM voto WHERE votacao_id = '190004' AND deputado_id = 'd-1'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(key, "parliamentary_name", "the row states which key matched");
+    let detail2: serde_json::Value = sqlx::query_as::<_, (serde_json::Value,)>(
+        "SELECT row_count_detail FROM ingestion_freshness WHERE dataset = 'iniciativas'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap()
+    .0;
+    assert_eq!(detail2["resolved_by"]["parliamentary_name"], 1, "resolved_by telemetry");
+    assert_eq!(detail2["resolved_by"]["full_name"], 0, "the other ballot is a roll_call, not a name match");
+    assert_eq!(detail2["voto_recorded_divergence"], 1);
 }

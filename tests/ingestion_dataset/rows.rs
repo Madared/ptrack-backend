@@ -47,6 +47,8 @@ pub fn deputies() -> ingest::DatasetRows {
         deputies: vec![ingest::DeputyRow {
             person: Deputado { id: "d-1".into(), name: "Maria Silva".into() },
             source_url: Some(PAGE.into()),
+            short_name: Some("Maria Almeida Silva".into()),
+            short_name_source: Some("informacao_base".into()),
         }],
         mandates: vec![DeputadoMandate {
             deputado_id: "d-1".into(),
@@ -82,6 +84,7 @@ pub fn initiatives(with_ballot: bool) -> ingest::DatasetRows {
             party_acronym: Some("PS".into()),
             vote_source: ptrack_backend::domain::BallotSource::RollCall,
             provenance: None,
+            name_key: ptrack_backend::domain::NameKey::Full,
         });
     }
     ingest::DatasetRows::Initiatives(rows)
@@ -171,6 +174,7 @@ pub fn initiatives_diverging() -> ingest::DatasetRows {
         party_acronym: Some("PS".into()),
         vote_source: ptrack_backend::domain::BallotSource::RecordedDivergence,
         provenance: Some("Maria Silva (PS) under \"Contra\"".into()),
+        name_key: ptrack_backend::domain::NameKey::Parliamentary,
     });
     base.telemetry.skip(ingest::SkipTelemetry::UNKNOWN_DEPUTY, "Ninguém (PS)");
     ingest::DatasetRows::Initiatives(base)

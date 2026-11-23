@@ -23,7 +23,8 @@ async fn main() -> ExitCode {
     let reports = match run_from_env(&state.pool, &options).await { Ok(r) => r, Err(e) => return fail(e) };
     for report in &reports {
         println!("{}: {} rows from {} file(s)", report.dataset, report.rows, report.files);
-        for line in report.warnings.iter().chain(report.skips.iter()) { eprintln!("  {line}"); }
+        let lines = report.warnings.iter().chain(report.skips.iter()).chain(report.resolved.iter());
+        for line in lines { eprintln!("  {line}"); }
     }
     if options.dry_run { println!("dry run: nothing written"); }
     ExitCode::SUCCESS

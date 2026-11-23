@@ -13,4 +13,4 @@ pub use iniciativa::{Author, Event, Initiative};
 pub use legislatura::Legislatura;
 pub use norm::norm;
 pub use partido::Partido;
-pub use vote::{BallotSource, RollCallVote, VoteKind, VoteRecord};
+pub use vote::{BallotSource, NameKey, RollCallVote, VoteKind, VoteRecord};

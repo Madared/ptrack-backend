@@ -100,12 +100,15 @@ fn malformed_detalhe_is_a_warning_never_an_error_and_never_a_guessed_row() {
         "the roll call is ingested whatever the detalhe looks like"
     );
     // 190007: bare "212" drops noise-free; the unbalanced tag leaves no items.
-    // 190008: presente/preside labels skipped, mojibake unknown, malformed paren.
+    // 190008: presente/preside labels skipped, mojibake and the unknown
+    // person skip, the malformed paren skips, Ana Costa hits BOTH keys on
+    // different people (A4.1 conflicting_name_key).
     let reasons = data.telemetry.reasons();
     assert_eq!(reasons.get(SkipTelemetry::NON_PERSON_LABEL).copied(), Some(2));
-    assert_eq!(reasons.get(SkipTelemetry::UNKNOWN_DEPUTY).copied(), Some(1));
+    assert_eq!(reasons.get(SkipTelemetry::UNKNOWN_DEPUTY).copied(), Some(2));
     assert_eq!(reasons.get(SkipTelemetry::PARTY_MISMATCH).copied(), None);
-    assert_eq!(reasons.get(SkipTelemetry::MALFORMED_ITEM).copied(), Some(2), "paren that is not an acronym and bare-None branch");
+    assert_eq!(reasons.get(SkipTelemetry::MALFORMED_ITEM).copied(), Some(1), "the (PSD/PS) paren");
+    assert_eq!(reasons.get(SkipTelemetry::CONFLICTING_NAME_KEY).copied(), Some(1), "both keys, two people");
     // No ballot was invented for 190007/190008.
     assert!(
         ballots(&rows).iter().all(|b| b.0 != "190007" && b.0 != "190008"),
@@ -123,7 +126,10 @@ fn row_count_detail_reports_granularity_of_the_initiatives_replace() {
     assert_eq!(detail["votacao"], 4);
     assert_eq!(detail["voto_roll_call"], 2);
     assert_eq!(detail["voto_recorded_divergence"], 2);
-    assert_eq!(detail["divergence_skipped"], 5);
-    assert_eq!(detail["skip_reasons"]["unknown_deputy"], 1);
+    assert_eq!(detail["divergence_skipped"], 6);
+    assert_eq!(detail["skip_reasons"]["unknown_deputy"], 2);
+    assert_eq!(detail["skip_reasons"]["conflicting_name_key"], 1);
+    assert_eq!(detail["resolved_by"]["full_name"], 1, "Pedro Vaz by official name");
+    assert_eq!(detail["resolved_by"]["parliamentary_name"], 1, "Rui Rocha by short name");
     assert!(detail.get("votacao_partido").is_some());
 }

@@ -54,7 +54,12 @@ pub(super) fn add_registry_only(
         let name = text(&bio.cad_nome_completo).unwrap_or_else(|| id.clone());
         rows.deputies.push(DeputyRow {
             person: Deputado { id: id.clone(), name: name.clone() },
+            // RegistoBiografico states no per-person page URL and no
+            // parliamentary name (measured: 0 `CadNomeParlamentar` keys),
+            // so both stay NULL — never guessed, never derived (A4.1 1b).
             source_url: None,
+            short_name: None,
+            short_name_source: None,
         });
         rows.mandates.push(mandate(&id, &name, entry, target));
     }

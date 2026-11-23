@@ -88,7 +88,7 @@
             "id": "190008",
             "data": "2026-05-08",
             "descricao": "Requerimento",
-            "detalhe": "Deputados presentes: <I>Maria Silva (PS)</I><BR>Preside: <I>António Silva (PS)</I><BR>Contra: JosÃ© Silva (PS), (PSD/PS), Pedro (Nowhere)",
+            "detalhe": "Deputados presentes: <I>Maria Silva (PS)</I><BR>Preside: <I>António Silva (PS)</I><BR>Contra: JosÃ© Silva (PS), (PSD/PS), Pedro Pintor (Nowhere), Ana Costa (BE)",
             "resultado": "Aprovado"
           }
         ]

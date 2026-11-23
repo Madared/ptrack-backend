@@ -15,7 +15,7 @@ use crate::domain::{
     Deputado, DeputadoMandate, Initiative, Legislatura, Partido, RollCallVote, VoteKind, VoteRecord,
 };
 
-pub use detail::{row_count_detail, skip_summary_lines};
+pub use detail::{resolution_summary_lines, row_count_detail, skip_summary_lines};
 pub use telemetry::SkipTelemetry;
 
 /// Roll-call fields the AR publishes beside the ballot data (A3).
@@ -65,8 +65,11 @@ pub struct PartyVoteRow {
 pub struct DeputyIndexRow {
     /// Legislature the mandate belongs to.
     pub legislature_id: String,
-    /// Stored `deputado.name_norm` (the exact match key).
+    /// Stored `deputado.name_norm` (the exact full-name match key).
     pub name_norm: String,
+    /// Stored `deputado.short_name_norm` (A4.1 second key), NULL when the
+    /// AR does not publish a short name that differs from the full name.
+    pub short_name_norm: Option<String>,
     /// Group acronym of that mandate, when the person sits in a group.
     pub acronym: Option<String>,
     /// Opaque deputy id (AD-6).
@@ -107,6 +110,13 @@ pub struct DeputyRow {
     pub person: Deputado,
     /// AR source page, when the payload states one.
     pub source_url: Option<String>,
+    /// Published parliamentary short name (A4.1), stored ONLY where the AR
+    /// states one and `norm()` differs from the official name; never served
+    /// (FR-10, AD-3) - it exists for the identity index.
+    pub short_name: Option<String>,
+    /// Which export stated the short name (`informacao_base` /
+    /// `registo_biografico`), audit only (A4.1 ruling 1a).
+    pub short_name_source: Option<String>,
 }
 
 /// Rows written by the `deputados` replace.
