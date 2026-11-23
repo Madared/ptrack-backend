@@ -9,7 +9,7 @@ pub mod read;
 pub mod write;
 
 pub use freshness::{data_as_of, dataset_freshness, upsert_freshness, DatasetFreshness};
-pub use pool::{create_pool, run_migrations};
+pub use pool::{create_pool, migration_task, probe, run_migrations};
 pub use raw_cache::{latest_raw_for, store_raw_fetch, RawFetch};
 
 /// Thin wrapper over the two database error sources (STYLE: hand-written,
