@@ -13,8 +13,8 @@ use crate::db::DbError;
 /// created (build/test/run work without a live database). The 3 s acquire
 /// timeout makes `/readyz` fail fast when the DB is down.
 pub async fn create_pool() -> Result<AppState, DbError> {
-    let url = std::env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "postgres://localhost/ptrack".into());
+    let url =
+        std::env::var("DATABASE_URL").unwrap_or("postgres://localhost/ptrack".into());
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(5)
         .acquire_timeout(std::time::Duration::from_secs(3))
