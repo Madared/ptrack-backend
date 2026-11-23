@@ -66,7 +66,16 @@ mod tests {
 
     #[tokio::test]
     async fn readyz_returns_503_without_live_database() {
-        let app = build_router(test_state().await);
+        // Explicitly point this test's pool at a guaranteed-unreachable Postgres
+        // (port 1 is never served) so the 503 path is exercised deterministically
+        // even when a live database exists in the environment. No env vars are
+        // mutated, so other tests (which use the default DATABASE_URL path) are
+        // unaffected, including under parallel test execution.
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_secs(1))
+            .connect_lazy("postgres://127.0.0.1:1/ptrack_test_unreachable")
+            .unwrap();
+        let app = build_router(AppState { pool });
         let response = app
             .oneshot(
                 Request::builder()
@@ -77,7 +86,7 @@ mod tests {
             .await
             .unwrap();
 
-        // No live Postgres in this environment => 503 gracefully.
+        // Pool points at an unreachable Postgres => 503 gracefully.
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
 }
