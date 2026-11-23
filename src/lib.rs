@@ -1,6 +1,7 @@
 pub mod api;
 pub mod db;
 pub mod domain;
+pub mod ingestion;
 pub mod state;
 
 // Kept as a trivial library surface marker for now.

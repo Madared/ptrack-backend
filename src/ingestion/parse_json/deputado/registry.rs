@@ -1,0 +1,72 @@
+//! RegistoBiografico side of the deputies dataset: the registry is the AR's
+//! own record of who sat in a legislature, so it both confirms the InformacaoBase
+//! roster and supplies the people that file omits. Split from the deputy
+//! mapping under tech-lead ruling A2 (topic file inside the pre-approved
+//! `parse_json/deputado` module directory).
+
+use std::collections::BTreeSet;
+
+use super::reference_rows::party_row;
+use super::{BioRegistry, RawBio, RawBioLegislature};
+use crate::db::ingest::{DeputiesRows, DeputadoRow};
+use crate::domain::norm::norm;
+use crate::domain::{Deputado, DeputadoMandate, PartyRef};
+use crate::ingestion::parse::Target;
+use crate::ingestion::parse_json::{opaque, text};
+
+/// Cad ids the biographic registry lists for the legislature being written.
+pub(super) fn seated_ids(registry: Option<&BioRegistry>, target: &Target) -> BTreeSet<String> {
+    let Some(registry) = registry else { return BTreeSet::new() };
+    registry
+        .iter()
+        .filter(|bio| entry(bio, target).is_some())
+        .filter_map(|bio| opaque(&bio.cad_id))
+        .collect()
+}
+
+/// The registry entry of the legislature being written, when it states one.
+pub(super) fn entry<'a>(bio: &'a RawBio, target: &Target) -> Option<&'a RawBioLegislature> {
+    bio.cad_deputado_legis
+        .iter()
+        .find(|l| same_sigla(&text(&l.leg_des), &target.legislatura_id))
+}
+
+/// Sigla comparison, tolerant of the AR's `xvii` / `XVII Legislatura` drift.
+pub(super) fn same_sigla(value: &Option<String>, wanted: &str) -> bool {
+    let Some(value) = value else { return false };
+    norm(value).split_whitespace().next().unwrap_or_default() == norm(wanted)
+}
+
+/// People the registry lists for this legislature that InformacaoBase omits:
+/// the registry is the AR's seat record, so they are published as deputies.
+pub(super) fn add_registry_only(
+    rows: &mut DeputiesRows,
+    registry: Option<&BioRegistry>,
+    target: &Target,
+) {
+    let Some(registry) = registry else { return };
+    let known: BTreeSet<String> = rows.mandates.iter().map(|m| m.deputado_id.clone()).collect();
+    for bio in registry {
+        let (Some(id), Some(entry)) = (opaque(&bio.cad_id), entry(bio, target)) else { continue };
+        if known.contains(&id) {
+            continue;
+        }
+        let name = text(&bio.cad_nome_completo).unwrap_or_else(|| id.clone());
+        rows.deputados.push(DeputadoRow {
+            person: Deputado { id: id.clone(), name: name.clone() },
+            source_url: None,
+        });
+        rows.mandates.push(mandate(&id, &name, entry, target));
+    }
+}
+
+/// Mandate from a registry entry: circle and group exactly as published there.
+fn mandate(id: &str, name: &str, entry: &RawBioLegislature, target: &Target) -> DeputadoMandate {
+    DeputadoMandate {
+        deputado_id: id.to_string(),
+        name: name.to_string(),
+        party: party_row(text(&entry.gp_sigla), None).map(|p| PartyRef { id: p.id, acronym: p.acronym }),
+        constituency: text(&entry.ce_des),
+        legislatura_id: target.legislatura_id.clone(),
+    }
+}

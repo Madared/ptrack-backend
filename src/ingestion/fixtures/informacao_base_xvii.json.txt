@@ -1,0 +1,83 @@
+{
+  "DetalheLegislatura": {
+    "id": "108",
+    "sigla": "XVII",
+    "siglaAntiga": "XVII",
+    "dtini": "2025-06-03",
+    "dtfim": null
+  },
+  "GruposParlamentares": [
+    { "nome": "Partido Socialista", "sigla": "PS" },
+    { "nome": "Partido Social Democrata", "sigla": "PSD" },
+    { "nome": "Centro Democrático Social - Partido Popular", "sigla": "CDS-PP" }
+  ],
+  "CirculosEleitorais": [
+    { "cpId": 19.0, "cpDes": "Açores", "legDes": "XVII" },
+    { "cpId": 11.0, "cpDes": "Lisboa", "legDes": "XVII" }
+  ],
+  "SessoesLegislativas": [
+    { "numSessao": "1", "dataInicio": "2025-06-03", "dataFim": "2026-09-15" }
+  ],
+  "Deputados": [
+    {
+      "DepCadId": 950001,
+      "DepId": 150001,
+      "DepNomeCompleto": "Maria Almeida Silva",
+      "DepNomeParlamentar": "Maria Silva",
+      "DepCPId": 11,
+      "DepCPDes": "Lisboa",
+      "LegDes": "XVII",
+      "DepCargo": null,
+      "DepGP": [
+        { "gpId": 7001, "gpSigla": "PS", "gpDtInicio": "2025-06-03", "gpDtFim": null }
+      ],
+      "DepSituacao": [ { "sioDes": "Efetivo", "sioDtInicio": "2025-06-03", "sioDtFim": null } ],
+      "Videos": null
+    },
+    {
+      "DepCadId": 950002,
+      "DepNomeCompleto": "João Ferreira Neves",
+      "DepCPDes": "Açores",
+      "LegDes": "XVII",
+      "DepGP": [
+        { "gpSigla": "PSD", "gpDtInicio": "2025-06-03", "gpDtFim": "2026-01-10" },
+        { "gpSigla": "PSD", "gpDtInicio": "2026-01-11", "gpDtFim": null }
+      ],
+      "DepSituacao": [
+        { "sioDes": "Suplente", "sioDtInicio": "2025-06-03", "sioDtFim": "2025-09-01" },
+        { "sioDes": "Efetivo Temporário", "sioDtInicio": "2025-09-02", "sioDtFim": null }
+      ]
+    },
+    {
+      "DepCadId": 950003,
+      "DepNomeCompleto": "Ana Paula Costa",
+      "DepCPDes": "—",
+      "LegDes": "XVII",
+      "DepGP": [ { "gpSigla": "CDS-PP", "gpDtInicio": "2025-06-03" } ],
+      "DepSituacao": [ { "sioDes": "Suplente", "sioDtInicio": "2025-06-03" } ]
+    },
+    {
+      "DepCadId": 950004,
+      "DepNomeCompleto": "Pedro Dias",
+      "DepCPDes": "Lisboa",
+      "LegDes": "XVII",
+      "DepGP": [ { "gpSigla": "MISTO", "gpDtInicio": "2025-06-03" } ],
+      "DepSituacao": [ { "sioDes": "Efetivo Definitivo", "sioDtInicio": "2025-06-03" } ]
+    },
+    {
+      "DepCadId": 950005,
+      "DepCPDes": "Lisboa",
+      "LegDes": "XVII",
+      "DepGP": [ { "gpSigla": "PS", "gpDtInicio": "2025-06-03" } ],
+      "DepSituacao": [ { "sioDes": "Efetivo", "sioDtInicio": "2025-06-03" } ]
+    },
+    {
+      "DepCadId": 950006,
+      "DepNomeCompleto": "Rui Machado",
+      "DepCPDes": "Porto",
+      "LegDes": "XVI",
+      "DepGP": [ { "gpSigla": "PS", "gpDtInicio": "2022-01-01" } ],
+      "DepSituacao": [ { "sioDes": "Efetivo", "sioDtInicio": "2022-01-01" } ]
+    }
+  ]
+}

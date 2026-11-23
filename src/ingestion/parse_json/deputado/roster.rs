@@ -1,0 +1,163 @@
+//! InformacaoBase → `deputado` + `mandato` rows (FR-9).
+//!
+//! The AR lists every candidate of every list in the same file: substitutes
+//! who never took a seat are included. Only records the AR itself marks as
+//! seated are published as mandates, and every exclusion is counted and
+//! reported, never silently dropped (NFR-11). The RegistoBiografico side is
+//! [`registry`]. A2 topic split inside `parse_json/deputado`.
+
+use std::collections::BTreeSet;
+
+use super::reference_rows::party_row;
+use super::registry::{add_registry_only, same_sigla, seated_ids};
+use super::{BioRegistry, InformacaoBase, RawAffiliation, RawDeputy};
+use crate::db::ingest::{DeputiesRows, DeputadoRow, ReferenceRows};
+use crate::domain::norm::norm;
+use crate::domain::{Deputado, DeputadoMandate, Partido, PartyRef};
+use crate::ingestion::parse::Target;
+use crate::ingestion::parse_json::{note, opaque, text};
+
+/// Any situation whose normalized text starts with this spells "holds a seat"
+/// (`Efetivo`, `Efetivo Temporário`, `Efetivo Definitivo`). Compared on
+/// `norm()` output, never on the raw value: the AR accents and case-drifts it.
+const SEATED: &str = "efetivo";
+
+/// Deputy person rows, mandates, and the reference closure their FKs need.
+pub(super) fn rows(
+    base: &InformacaoBase,
+    registry: Option<&BioRegistry>,
+    target: &Target,
+) -> (DeputiesRows, Vec<String>) {
+    let mut warnings = Vec::new();
+    let (reference, notes) = super::reference_rows::rows(base, target);
+    notes.into_iter().for_each(|n| warnings.push(n));
+    let mut parties = reference.partidos;
+    let published: BTreeSet<String> = parties.iter().map(|p| p.id.clone()).collect();
+    let biographies = seated_ids(registry, target);
+
+    let mut rows = DeputiesRows::default();
+    let mut skipped = Skipped::default();
+    for deputy in &base.deputados {
+        let Some((person, mandate)) = pair(deputy, &biographies, target, &mut skipped) else {
+            continue;
+        };
+        if let Some(party) = &mandate.party {
+            add_unknown_party(&mut parties, &published, party, &mut warnings);
+        }
+        rows.deputados.push(person);
+        rows.mandates.push(mandate);
+    }
+    add_registry_only(&mut rows, registry, target);
+    rows.closure = ReferenceRows { legislaturas: reference.legislaturas, partidos: parties };
+    report(&mut warnings, &skipped);
+    (rows, warnings)
+}
+
+/// Records the roster excludes, reported as counts.
+#[derive(Debug, Default)]
+struct Skipped {
+    nameless: usize,
+    unseated: usize,
+    other_legislature: usize,
+}
+
+fn report(warnings: &mut Vec<String>, skipped: &Skipped) {
+    if skipped.unseated > 0 {
+        note(warnings, &format!("{} listed persons state no seat: not published", skipped.unseated));
+    }
+    if skipped.nameless > 0 {
+        note(warnings, &format!("{} persons published without a name: skipped, never invented", skipped.nameless));
+    }
+    if skipped.other_legislature > 0 {
+        note(warnings, &format!("{} rows name another legislature: left for that replace (FR-31)", skipped.other_legislature));
+    }
+}
+
+/// One deputy pair, or `None` when the payload states no seat or no name.
+fn pair(
+    deputy: &RawDeputy,
+    biographies: &BTreeSet<String>,
+    target: &Target,
+    skipped: &mut Skipped,
+) -> Option<(DeputadoRow, DeputadoMandate)> {
+    let id = opaque(&deputy.dep_cad_id)?;
+    let stated = text(&deputy.leg_des);
+    if stated.is_some() && !same_sigla(&stated, &target.legislatura_id) {
+        skipped.other_legislature += 1;
+        return None;
+    }
+    if !seated(deputy, biographies, &id) {
+        skipped.unseated += 1;
+        return None;
+    }
+    let name = named(deputy, skipped)?;
+    Some((
+        DeputadoRow {
+            person: Deputado { id: id.clone(), name: name.clone() },
+            // No current-family payload publishes a per-deputy page URL, so
+            // the row is stored without one instead of a guessed address (A3).
+            source_url: None,
+        },
+        DeputadoMandate {
+            deputado_id: id,
+            name,
+            party: latest_affiliation(&deputy.dep_gp),
+            constituency: text(&deputy.dep_cp_des),
+            legislatura_id: target.legislatura_id.clone(),
+        },
+    ))
+}
+
+/// Published name: full name, else the parliamentary name, else the record is
+/// skipped with a count (a name is never invented for a person).
+fn named(deputy: &RawDeputy, skipped: &mut Skipped) -> Option<String> {
+    let name = text(&deputy.dep_nome_completo)
+        .or_else(|| text(&deputy.dep_nome_parlamentar))
+        .filter(|n| !n.is_empty());
+    if name.is_none() {
+        skipped.nameless += 1;
+    }
+    name
+}
+
+/// Seated iff the AR states an `Efetivo*` situation, the biography registry
+/// lists this cad id, or neither signal exists anywhere in the payload.
+fn seated(deputy: &RawDeputy, biographies: &BTreeSet<String>, id: &str) -> bool {
+    if deputy.dep_situacao.is_empty() && biographies.is_empty() {
+        return true;
+    }
+    biographies.contains(id)
+        || deputy
+            .dep_situacao
+            .iter()
+            .any(|s| norm(&text(&s.sio_des).unwrap_or_default()).starts_with(SEATED))
+}
+
+/// Affiliation with the latest start date: the party at mandate time.
+fn latest_affiliation(groups: &[RawAffiliation]) -> Option<PartyRef> {
+    let (sigla, _) = groups
+        .iter()
+        .filter_map(|g| Some((text(&g.gp_sigla)?, text(&g.gp_dt_inicio).unwrap_or_default())))
+        .max_by_key(|(_, since)| since.clone())?;
+    party_row(Some(sigla), None).map(|p| PartyRef { id: p.id, acronym: p.acronym })
+}
+
+/// A mandate may name a group the file's own list omits (a mixed group). The
+/// mandate is kept and the group added under its published acronym: dropping
+/// the affiliation would lose a stated fact, inventing a name would add one.
+fn add_unknown_party(
+    parties: &mut Vec<Partido>,
+    published: &BTreeSet<String>,
+    party: &PartyRef,
+    warnings: &mut Vec<String>,
+) {
+    if published.contains(&party.id) || parties.iter().any(|p| p.id == party.id) {
+        return;
+    }
+    parties.push(Partido {
+        id: party.id.clone(),
+        acronym: party.acronym.clone(),
+        name: party.acronym.clone(),
+    });
+    note(warnings, "mandate names a group outside GruposParlamentares: added under its acronym");
+}
