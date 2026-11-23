@@ -158,3 +158,5 @@ back with **`--no-ff`** (conventional commits, reviewed before merge).
 | [`../docs/API_CONTRACT.md`](../docs/API_CONTRACT.md) | The `/api/v1` contract this repo implements |
 | [`../docs/REPO_READINESS.md`](../docs/REPO_READINESS.md) | Per-repo work packages, acceptance criteria |
 | [`../plan.md`](../plan.md) | Scaffold + legality summary + data-source analysis |
+| [`src/ingestion/ATTRIBUTION.md`](src/ingestion/ATTRIBUTION.md) | FR-27 attribution + reuse terms for AR open data (next to the ingestion code) |
+| [`docs/privacy/`](docs/privacy/) | GDPR art. 30 processing record (NFR-4) + pointer to the cross-repo FR-26 privacy notice |
