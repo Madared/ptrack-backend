@@ -106,12 +106,13 @@ These are the facts for the current container:
 This repo is the **producer**; the contract is the source of truth — where code and
 [`../docs/API_CONTRACT.md`](../docs/API_CONTRACT.md) disagree, the contract wins.
 
-- **Vote completeness (A4 §7):** PTrack publishes only what the AR records nominally —
-  recorded divergences (deputies explicitly named in a roll call's `detalhe`) and the rare
-  full nominal roll calls; all other votes are served at group level and `votes_summary`
-  is published only where complete named ballots exist. **An empty or short vote list for an
-  iniciativa therefore means "the AR did not record individual ballots", not "no one voted".**
-  Coverage numbers live in `ingestion_freshness.row_count_detail`; see
+- **Vote completeness (A4 §7 as amended by A4.1):** PTrack publishes only what the AR records
+  nominally — **recorded divergences** (deputies explicitly named in a roll call's `detalhe`,
+  resolved by official or published parliamentary name) plus any **full nominal roll call** the AR
+  prints; all other votes are served at group level and `votes_summary` is published only where
+  complete named ballots exist. **An empty or short vote list means "the AR did not record
+  individual ballots", not "no one voted".** Coverage numbers live in
+  `ingestion_freshness.row_count_detail`; see
   [`docs/notes/vote-source-gap.md`](docs/notes/vote-source-gap.md).
 
 - **Attribution meta on every 2xx** (§7, normative for producers): `meta.attribution`
