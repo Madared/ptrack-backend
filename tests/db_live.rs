@@ -1,0 +1,131 @@
+//! Gated live-Postgres suite for t1 (migrate runner, FR-14 upsert idempotency,
+//! FR-6 CHECK failure paths, FK rejection, freshness, raw cache). Runs only
+//! with `PTRACK_DB_TESTING=1` against a scratch database; plain `cargo test`
+//! skips it, keeping the suite green without a live DB (sprint shared rule).
+
+use sqlx::{PgPool, Row};
+
+use ptrack_backend::db::{self, write};
+use ptrack_backend::domain::{DeputadoMandate, Event, Legislatura, PartyRef, VoteKind, VoteRecord};
+
+/// Connect to a freshly dropped/created scratch DB, or `None` when not gated on.
+async fn scratch_pool() -> Option<PgPool> {
+    if std::env::var("PTRACK_DB_TESTING").ok().as_deref() != Some("1") {
+        eprintln!("skipping live-DB suite (set PTRACK_DB_TESTING=1)");
+        return None;
+    }
+    let admin = PgPool::connect("postgres://localhost/postgres").await.expect("admin");
+    sqlx::query("DROP DATABASE IF EXISTS ptrack_t1_test WITH (FORCE)")
+        .execute(&admin).await.unwrap();
+    sqlx::query("CREATE DATABASE ptrack_t1_test")
+        .execute(&admin).await.unwrap();
+    admin.close().await;
+    Some(PgPool::connect("postgres://localhost/ptrack_t1_test").await.expect("scratch"))
+}
+
+async fn count(pool: &PgPool, table: &str) -> i64 {
+    sqlx::query(&format!("SELECT count(*)::bigint AS n FROM {table}"))
+        .fetch_one(pool).await.unwrap()
+        .get::<i64, _>("n")
+}
+
+/// Seed the rows every scenario shares (ids chosen once, vocabulary seeds first).
+async fn seed(pool: &PgPool) {
+    for sql in [
+        "INSERT INTO legislatura VALUES ('l-1', 17, '2026-01-01', NULL)",
+        "INSERT INTO partido VALUES ('ps', 'PS', 'Partido Socialista')",
+        "INSERT INTO deputado (id, name, name_norm) VALUES ('d-x','X','x'), ('d-1','Ana','ana')",
+        "INSERT INTO iniciativa (id, legislatura_id, title, title_norm, tipo) VALUES ('i-1','l-1','t','t','PSD')",
+        "INSERT INTO votacao (id, iniciativa_id, legislatura_id, vote_date) VALUES ('v-1','i-1','l-1','2026-03-10'), ('v-2','i-1','l-1','2026-03-11')",
+    ] {
+        sqlx::query(sql).execute(pool).await.unwrap();
+    }
+}
+
+async fn migrations_are_applied_once(pool: &PgPool) {
+    db::run_migrations(pool).await.unwrap();
+    db::run_migrations(pool).await.unwrap(); // re-run: no-op
+    assert_eq!(count(pool, "_sqlx_migrations").await, 2, "exactly 0001+0002 after double boot");
+}
+
+async fn empty_freshness_is_none(pool: &PgPool) {
+    assert_eq!(db::data_as_of(pool).await.unwrap(), None, "empty DB reports no as-of");
+    assert!(db::dataset_freshness(pool).await.unwrap().is_empty());
+}
+
+async fn vocabulary_checks_reject_bad_rows(pool: &PgPool) {
+    let bad_vocab = sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote) VALUES ('v-1','d-x','here')")
+        .execute(pool).await;
+    assert!(bad_vocab.is_err(), "unknown vocabulary must be rejected (FR-6)");
+
+    let raw_on_mapped = sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote, raw_vote) VALUES ('v-1','d-x','favorable','A favor')")
+        .execute(pool).await;
+    assert!(raw_on_mapped.is_err(), "raw_vote on mapped vote breaks the CHECK (FR-6)");
+
+    let other_without_raw = sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote) VALUES ('v-2','d-x','other')")
+        .execute(pool).await;
+    assert!(other_without_raw.is_err(), "other without raw_vote breaks the CHECK (FR-6)");
+
+    sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote, raw_vote) VALUES ('v-2','d-x','other','n/i')")
+        .execute(pool).await.unwrap();
+    assert_eq!(count(pool, "voto").await, 1);
+}
+
+async fn fk_violation_surfaces_as_dberror(pool: &PgPool) {
+    let m = DeputadoMandate {
+        deputado_id: "d-1".into(), name: "Ana".into(),
+        party: Some(PartyRef { id: "nope".into(), acronym: "N".into() }),
+        constituency: None, legislatura_id: "l-1".into(),
+    };
+    let err = write::upsert_mandato(&*pool, &m).await.unwrap_err();
+    assert!(matches!(err, db::DbError::Sqlx(sqlx::Error::Database(_))), "FK reject => DbError: {err}");
+}
+
+async fn upserts_are_idempotent(pool: &PgPool) {
+    let l = Legislatura { id: "l-1".into(), number: 17, start_date: "2026-01-01".parse().unwrap(), end_date: None };
+    write::upsert_legislatura(&*pool, &l).await.unwrap(); // same values, again
+    assert_eq!(count(pool, "legislatura").await, 1);
+
+    let e = Event { date: None, kind: "Admitido".into(), description: Some("Mesa".into()), ordinal: 1 };
+    assert_eq!(write::initiative_event_id("i-1", &e), write::initiative_event_id("i-1", &e), "hash id deterministic");
+    write::upsert_event(&*pool, "i-1", &e).await.unwrap();
+    write::upsert_event(&*pool, "i-1", &e).await.unwrap();
+    assert_eq!(count(pool, "iniciativa_event").await, 1);
+
+    let v = VoteRecord { votacao_id: "v-1".into(), deputado_id: "d-1".into(),
+        vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()) };
+    write::upsert_voto(&*pool, &v).await.unwrap();
+    write::upsert_voto(&*pool, &v).await.unwrap();
+    assert_eq!(count(pool, "voto").await, 2, "re-inserted identical voto adds nothing");
+}
+
+async fn freshness_and_raw_cache(pool: &PgPool) {
+    let src = "https://www.parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx";
+    db::upsert_freshness(pool, "deputados", "l-1", src, 230).await.unwrap();
+    db::upsert_freshness(pool, "deputados", "l-1", src, 231).await.unwrap(); // advances, never duplicates
+    assert_eq!(count(pool, "ingestion_freshness").await, 1);
+    assert!(db::data_as_of(pool).await.unwrap().is_some());
+    let rows = db::dataset_freshness(pool).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].dataset, "deputados");
+    assert_eq!(rows[0].source_url, src);
+
+    let url = "https://www.parlamento.pt/x.json";
+    assert!(db::store_raw_fetch(pool, "deputados", Some("l-1"), url, "text/plain", "[{}]").await.unwrap().is_some());
+    assert!(db::store_raw_fetch(pool, "deputados", Some("l-1"), url, "text/plain", "[{}]").await.unwrap().is_none(), "same content+url dedupes");
+    let got = db::latest_raw_for(pool, "deputados", Some("l-1")).await.unwrap().expect("cached row");
+    assert_eq!(got.payload, "[{}]");
+    assert_eq!(count(pool, "raw_fetch").await, 1);
+}
+
+#[tokio::test]
+async fn live_db_suite() {
+    let Some(pool) = scratch_pool().await else { return };
+    migrations_are_applied_once(&pool).await;
+    empty_freshness_is_none(&pool).await;
+    seed(&pool).await;
+    vocabulary_checks_reject_bad_rows(&pool).await;
+    fk_violation_surfaces_as_dberror(&pool).await;
+    upserts_are_idempotent(&pool).await;
+    freshness_and_raw_cache(&pool).await;
+}
