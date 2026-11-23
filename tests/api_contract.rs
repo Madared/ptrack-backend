@@ -74,10 +74,14 @@ async fn ready_router_answers_fr3_shapes_for_unknown_path_and_method() {
 
 #[tokio::test]
 async fn stub_mounts_answer_404_not_found_when_ready() {
-    // t2 pre-created paths exist; bodies are t3/t4's (AC: not_found shape).
-    for path in ["/api/v1/legislaturas", "/api/v1/partidos", "/api/v1/deputados", "/api/v1/iniciativas"] {
+    // t2 pre-created paths exist; t4's body is still a stub (AC: not_found
+    // shape). t3's mounts are live: with a ready schema and an unreachable
+    // DB they answer the FR-3 503 instead — see api_deputados tests.
+    let (status, _, json) = send(AppState::test_state_ready(), Method::GET, "/api/v1/iniciativas", vec![]).await;
+    assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"));
+    for path in ["/api/v1/legislaturas", "/api/v1/partidos", "/api/v1/deputados", "/api/v1/deputados/x", "/api/v1/deputados/x/votos"] {
         let (status, _, json) = send(AppState::test_state_ready(), Method::GET, path, vec![]).await;
-        assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"), "{path}");
+        assert_eq!((status, code(&json)), (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"), "{path}");
     }
 }
 
@@ -103,9 +107,10 @@ async fn pagination_matrix_rejects_bad_params_on_list_mounts() {
 #[tokio::test]
 async fn valid_pagination_params_pass_validation_on_list_mounts() {
     // page=999999 is legal: validation passes and the stub answers its 404
-    // (real lists return 200 [] — t3/t4; t2 unit-tests the meta() math).
+    // (real lists return 200 [] — proven live in api_deputados; t2 unit-
+    // tests the meta() math). Kept on the t4 stub mount for the 404 proof.
     for query in ["page=1", "page_size=100", "page=999999", "page=2&page_size=100"] {
-        let (status, _, json) = send(AppState::test_state_ready(), Method::GET, &format!("/api/v1/deputados?{query}"), vec![]).await;
+        let (status, _, json) = send(AppState::test_state_ready(), Method::GET, &format!("/api/v1/iniciativas?{query}"), vec![]).await;
         assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"), "{query} validated through");
     }
 }
