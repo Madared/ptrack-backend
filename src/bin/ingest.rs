@@ -1,47 +1,32 @@
 //! `ingest` — the ingestion CLI (AD-4: a separate runnable, never the serving
-//! binary). Composition root only: parse args, connect, run, report (STYLE:
-//! ≤ ~40 lines, no business logic). A failure exits non-zero and loud.
-
-use std::process::ExitCode;
+//! binary). Composition root only: args, connect, bounded migration retry,
+//! run, report. A failure exits non-zero and loud (allowed for a CLI, A1).
 
 use ptrack_backend::db;
 use ptrack_backend::ingestion::IngestError;
-use ptrack_backend::ingestion::dataset_current::{self, Options};
+use ptrack_backend::ingestion::dataset_current::{Options, run_from_env};
+use std::process::ExitCode;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let options = match Options::from_args(&std::env::args().skip(1).collect::<Vec<_>>()) {
-        Ok(options) => options,
-        Err(e) => return fail(e),
-    };
-    let state = match db::create_pool().await {
-        Ok(state) => state,
-        Err(e) => return fail(IngestError::Db(e)),
-    };
-    // Bounded, synchronous migration retry: the CLI must fail loudly, the
-    // server never does (tech-lead A1).
-    for attempt in 1..=3 {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let options = match Options::from_args(&args) { Ok(o) => o, Err(e) => return fail(e) };
+    let state = match db::create_pool().await { Ok(s) => s, Err(e) => return fail(IngestError::Db(e)) };
+    // Bounded migration retry: the CLI fails loudly, the server never does (A1).
+    for attempt in 1..=3u64 {
         match db::run_migrations(&state.pool).await {
             Ok(()) => break,
             Err(e) if attempt == 3 => return fail(IngestError::Db(e)),
             Err(_) => tokio::time::sleep(std::time::Duration::from_secs(2 * attempt)).await,
         }
     }
-    match dataset_current::run_from_env(&state.pool, &options).await {
-        Ok(reports) => {
-            for report in &reports {
-                println!("{}: {} rows from {} file(s)", report.dataset, report.rows, report.files);
-                for warning in &report.warnings {
-                    eprintln!("  warn: {warning}");
-                }
-            }
-            if options.dry_run {
-                println!("dry run: nothing written");
-            }
-            ExitCode::SUCCESS
-        }
-        Err(e) => fail(e),
+    let reports = match run_from_env(&state.pool, &options).await { Ok(r) => r, Err(e) => return fail(e) };
+    for report in &reports {
+        println!("{}: {} rows from {} file(s)", report.dataset, report.rows, report.files);
+        for warning in &report.warnings { eprintln!("  warn: {warning}"); }
     }
+    if options.dry_run { println!("dry run: nothing written"); }
+    ExitCode::SUCCESS
 }
 
 /// One loud, non-zero, single-line failure for the operator and the log.
