@@ -34,7 +34,7 @@ const BALLOT_SQL: &str = "INSERT INTO voto (votacao_id, deputado_id, vote, raw_v
              party_acronym = $5, vote_source = $6, provenance = $7, name_key = $8";
 
 /// Upsert a roll-call event with its published outcome columns (A3).
-pub async fn upsert_votacao<'e>(
+pub async fn upsert_roll_call<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     row: &RollCallRow,
 ) -> Result<(), DbError> {
@@ -77,7 +77,7 @@ pub async fn upsert_party_block_vote<'e>(
 
 /// Upsert one deputy ballot (§5.8). Never called with a ballot the AR did
 /// not state — no expansion from party blocks, no completion (A3/A4).
-pub async fn upsert_voto<'e>(tx: impl sqlx::PgExecutor<'e>, v: &VoteRecord) -> Result<(), DbError> {
+pub async fn upsert_ballot<'e>(tx: impl sqlx::PgExecutor<'e>, v: &VoteRecord) -> Result<(), DbError> {
     sqlx::query(BALLOT_SQL)
         .bind(&v.votacao_id)
         .bind(&v.deputado_id)
@@ -99,13 +99,13 @@ pub async fn write_vote_rows(
     rows: &InitiativeRows,
 ) -> Result<(), DbError> {
     for v in &rows.roll_calls {
-        upsert_votacao(&mut *conn, v).await?;
+        upsert_roll_call(&mut *conn, v).await?;
     }
     for p in &rows.party_votes {
         upsert_party_block_vote(&mut *conn, p).await?;
     }
     for v in &rows.ballots {
-        upsert_voto(&mut *conn, v).await?;
+        upsert_ballot(&mut *conn, v).await?;
     }
     Ok(())
 }

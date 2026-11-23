@@ -129,13 +129,13 @@ fn seed_closure(rows: &mut InitiativeRows, raw: &RawInitiative, target: &Target)
     if !rows.closure.is_empty() {
         return;
     }
-    let Some(declared) = declared_legislatura(raw, target) else { return };
+    let Some(declared) = declared_legislature(raw, target) else { return };
     rows.closure.push(declared);
 }
 
 /// The legislature row the export itself states, when it states both a
 /// readable number and a start date.
-fn declared_legislatura(raw: &RawInitiative, target: &Target) -> Option<Legislatura> {
+fn declared_legislature(raw: &RawInitiative, target: &Target) -> Option<Legislatura> {
     let id = text(&raw.legislature_id).unwrap_or_else(|| target.legislature_id.clone());
     let number = roman_to_number(&id)?;
     let start_date = date(&raw.data_inicioleg)?;

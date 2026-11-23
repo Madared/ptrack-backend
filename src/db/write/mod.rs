@@ -17,10 +17,10 @@ use sqlx::{PgPool, PgTransaction, Row};
 
 use crate::db::DbError;
 
-pub use deputies::{upsert_deputado, upsert_mandato};
-pub use initiatives::{initiative_event_id, upsert_author, upsert_event, upsert_iniciativa};
-pub use reference::{upsert_legislatura, upsert_partido};
-pub use votes::{upsert_party_block_vote, upsert_votacao, upsert_voto};
+pub use deputies::{upsert_deputy, upsert_mandate};
+pub use initiatives::{initiative_event_id, upsert_author, upsert_event, upsert_initiative};
+pub use reference::{upsert_legislature, upsert_party};
+pub use votes::{upsert_party_block_vote, upsert_roll_call, upsert_ballot};
 
 /// A live transaction; ingestion opens one with [`begin`] per dataset replace.
 pub type Tx<'c> = PgTransaction<'c>;

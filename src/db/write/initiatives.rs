@@ -26,7 +26,7 @@ pub fn initiative_event_id(iniciativa_id: &str, e: &Event) -> String {
 }
 
 /// Upsert an iniciativa row; `title_norm`/`number_norm` via `domain::norm`.
-pub async fn upsert_iniciativa<'e>(
+pub async fn upsert_initiative<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     i: &Initiative,
 ) -> Result<(), DbError> {
@@ -102,7 +102,7 @@ pub async fn upsert_event<'e>(
 pub async fn write_initiatives(tx: &mut Tx<'_>, rows: &InitiativeRows) -> Result<(), DbError> {
     for i in &rows.initiatives {
         let conn = &mut **tx;
-        upsert_iniciativa(conn, i).await?;
+        upsert_initiative(conn, i).await?;
         write_children(&mut **tx, i).await?;
     }
     write_vote_rows(&mut **tx, rows).await

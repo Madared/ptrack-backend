@@ -79,13 +79,13 @@ async fn fk_violation_surfaces_as_dberror(pool: &PgPool) {
         party: Some(PartyRef { id: "nope".into(), acronym: "N".into() }),
         constituency: None, legislatura_id: "l-1".into(),
     };
-    let err = write::upsert_mandato(&*pool, &m).await.unwrap_err();
+    let err = write::upsert_mandate(&*pool, &m).await.unwrap_err();
     assert!(matches!(err, db::DbError::Sqlx(sqlx::Error::Database(_))), "FK reject => DbError: {err}");
 }
 
 async fn upserts_are_idempotent(pool: &PgPool) {
     let l = Legislatura { id: "l-1".into(), number: 17, start_date: "2026-01-01".parse().unwrap(), end_date: None };
-    write::upsert_legislatura(&*pool, &l).await.unwrap(); // same values, again
+    write::upsert_legislature(&*pool, &l).await.unwrap(); // same values, again
     assert_eq!(count(pool, "legislatura").await, 1);
 
     let e = Event { date: None, kind: "Admitido".into(), description: Some("Mesa".into()), ordinal: 1 };
@@ -96,8 +96,8 @@ async fn upserts_are_idempotent(pool: &PgPool) {
 
     let v = VoteRecord { votacao_id: "v-1".into(), deputado_id: "d-1".into(),
         vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()), vote_source: ptrack_backend::domain::BallotSource::RollCall, provenance: None, name_key: ptrack_backend::domain::NameKey::Full };
-    write::upsert_voto(&*pool, &v).await.unwrap();
-    write::upsert_voto(&*pool, &v).await.unwrap();
+    write::upsert_ballot(&*pool, &v).await.unwrap();
+    write::upsert_ballot(&*pool, &v).await.unwrap();
     assert_eq!(count(pool, "voto").await, 2, "re-inserted identical voto adds nothing");
 }
 

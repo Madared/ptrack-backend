@@ -10,7 +10,7 @@ use crate::domain::DeputadoMandate;
 /// Upsert a deputy person row; `name_norm` is derived via `domain::norm`.
 /// The A4.1 short-name columns are written by [`upsert_deputy_identity`]
 /// beside it - this entry point keeps the surface t1 declared unchanged.
-pub async fn upsert_deputado<'e>(
+pub async fn upsert_deputy<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     id: &str,
     name: &str,
@@ -56,7 +56,7 @@ pub async fn set_deputy_identity<'e>(
 }
 
 /// Upsert a mandate row (person × legislature, party at mandate time).
-pub async fn upsert_mandato<'e>(
+pub async fn upsert_mandate<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     m: &DeputadoMandate,
 ) -> Result<(), DbError> {
@@ -77,12 +77,12 @@ pub async fn upsert_mandato<'e>(
 /// persons first, then mandates (both reference the person row).
 pub async fn write_deputies(tx: &mut Tx<'_>, rows: &DeputiesRows) -> Result<(), DbError> {
     for d in &rows.deputies {
-        upsert_deputado(&mut **tx, &d.person.id, &d.person.name, d.source_url.as_deref()).await?;
+        upsert_deputy(&mut **tx, &d.person.id, &d.person.name, d.source_url.as_deref()).await?;
         set_deputy_identity(&mut **tx, d).await?;
     }
     for m in &rows.mandates {
         let conn = &mut **tx;
-        upsert_mandato(conn, m).await?;
+        upsert_mandate(conn, m).await?;
     }
     Ok(())
 }

@@ -8,7 +8,7 @@ use crate::db::DbError;
 use crate::domain::{Legislatura, Partido};
 
 /// Upsert a legislature.
-pub async fn upsert_legislatura<'e>(
+pub async fn upsert_legislature<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     l: &Legislatura,
 ) -> Result<(), DbError> {
@@ -26,7 +26,7 @@ pub async fn upsert_legislatura<'e>(
 }
 
 /// Upsert a party (id = lowercase acronym, schema rule).
-pub async fn upsert_partido<'e>(
+pub async fn upsert_party<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     p: &Partido,
 ) -> Result<(), DbError> {
@@ -45,10 +45,10 @@ pub async fn upsert_partido<'e>(
 /// Write one reference replace inside the caller's transaction (FR-14).
 pub async fn write_reference(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<(), DbError> {
     for l in &rows.legislatures {
-        upsert_legislatura(&mut **tx, l).await?;
+        upsert_legislature(&mut **tx, l).await?;
     }
     for p in &rows.parties {
-        upsert_partido(&mut **tx, p).await?;
+        upsert_party(&mut **tx, p).await?;
     }
     Ok(())
 }
