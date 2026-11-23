@@ -38,6 +38,9 @@ Operational endpoints today:
   even with Postgres down — A1).
 - `GET /api/v1/...` — the contract surface (§6); every request answers `503
   service_unavailable` JSON until migrations complete (`api::gate`).
+- Live since t3 (§5.1–§5.5): `/legislaturas`, `/partidos`, `/deputados`
+  (filters `legislatura_id`, `partido_id`, `?q=`), `/deputados/{id}`,
+  `/deputados/{id}/votos`. `/iniciativas*` still answers the stub 404 until t4.
 - `GET /hello` is gone (scaffold removed with t2).
 
 All API routes live under `http://localhost:8080/api/v1`

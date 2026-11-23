@@ -1,36 +1,199 @@
-//! `api::deputados` — `GET /deputados`, `/deputados/{id}`,
-//! `/deputados/{id}/votos` (§5.3–§5.5). Stub mount created by t2 so t3
-//! fills this file only and never edits `api/mod.rs`.
-//!
-//! Routing note (t3): axum 0.8 / matchit 0.8 allow static and templated
-//! paths to overlap (`/deputados` vs `/deputados/{id}`); static wins.
+//! `api::deputados` — `GET /deputados` (§5.3), `/deputados/{id}` (§5.4),
+//! `/deputados/{id}/votos` (§5.5), implemented by t3. A list row is a
+//! mandate (decision 3); SQL/ordering/search live in `db::read`. 2xx
+//! only via `api::envelope`, non-2xx only via `ApiError`.
+use axum::{Json, Router};
+use axum::extract::{FromRequestParts, Path, State};
+use axum::http::StatusCode;
+use axum::http::request::Parts;
+use axum::routing::get;
+use serde::Serialize;
+use serde_json::Value;
 
-use axum::Router;
-use axum::routing::any;
-
+use crate::api::envelope::{self, Attribution};
 use crate::api::error::ApiError;
-use crate::api::pagination::PageParams;
+use crate::api::pagination::{PageParams, query_params, query_value};
+use crate::db::{self, read::deputados::{DeputadoDetail, MandateFilter}, read::votes::VoteRow};
+use crate::domain::{DeputadoMandate, PartyRef};
 use crate::state::AppState;
 
-/// Not_ready answers the FR-3 `not_found` shape until the owner implements
-/// the endpoint (route paths are reserved here from day one). It still runs
-/// the FR-4 `PageParams` extractor first, so pagination validation is live
-/// on the paginated mounts from this commit (invalid params → 400 even
-/// while the body is a stub).
-pub async fn not_ready(_page: PageParams) -> ApiError {
-    ApiError::NotFound
+/// PartyDto is the embedded `{id, acronym}` mandate reference (§5.3).
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+struct PartyDto {
+    id: String,
+    acronym: String,
 }
 
-/// Router declares the deputado-endpoint mount (`/api/v1`-relative paths).
-/// Detail (§5.4) has no pagination; list endpoints do.
+/// DeputadoDto is one §5.3 list row; `party`/`constituency` serialize as
+/// explicit nulls when absent (§1 nullability).
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+struct DeputadoDto {
+    id: String,
+    name: String,
+    party: Option<PartyDto>,
+    constituency: Option<String>,
+    legislatura_id: String,
+}
+
+/// DetailDto is §5.4: the list-row fields plus `source_url`.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+struct DetailDto {
+    #[serde(flatten)]
+    mandate: DeputadoDto,
+    source_url: Option<String>,
+}
+
+/// VoteDto is one §5.5 ballot row (FR-6 vocabulary + conditional raw_vote).
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+struct VoteDto {
+    iniciativa_id: String,
+    iniciativa_title: String,
+    vote: String,
+    raw_vote: Option<String>,
+    vote_date: chrono::NaiveDate,
+}
+
+impl From<DeputadoMandate> for DeputadoDto {
+    fn from(m: DeputadoMandate) -> Self {
+        let party = m.party.map(|p: PartyRef| PartyDto { id: p.id, acronym: p.acronym });
+        Self { id: m.deputado_id, name: m.name, party, constituency: m.constituency, legislatura_id: m.legislatura_id }
+    }
+}
+
+impl From<DeputadoDetail> for DetailDto {
+    fn from(d: DeputadoDetail) -> Self {
+        Self { mandate: DeputadoDto::from(d.mandate), source_url: d.source_url }
+    }
+}
+
+impl From<VoteRow> for VoteDto {
+    fn from(r: VoteRow) -> Self {
+        Self { iniciativa_id: r.iniciativa_id, iniciativa_title: r.iniciativa_title, vote: r.vote, raw_vote: r.raw_vote, vote_date: r.vote_date }
+    }
+}
+
+/// DeputadoQuery is the validated §5.3 query: FR-4 `PageParams` plus the
+/// AND-combined filters; empty-string values are absent (t2's rule), all
+/// parsing precedes any DB call.
+pub struct DeputadoQuery {
+    /// Validated pagination (FR-4).
+    pub page: PageParams,
+    /// Filters for `db::read::deputados::list_mandates`.
+    pub filter: MandateFilter,
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for DeputadoQuery {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let raw = parts.uri.query();
+        let page = PageParams::from_query(raw)?;
+        check_encoding(raw)?;
+        let params = query_params(raw);
+        let value = |key: &str| query_value(&params, key).map(str::to_owned);
+        Ok(Self {
+            page,
+            filter: MandateFilter {
+                legislatura_id: value("legislatura_id"),
+                partido_id: value("partido_id"),
+                q: value("q"),
+            },
+        })
+    }
+}
+
+/// DeputadoId is the opaque §5.4/§5.5 path parameter (AD-6); an
+/// undecodable value is a malformed path parameter → 400 per §3.
+pub struct DeputadoId(String);
+impl<S: Send + Sync> FromRequestParts<S> for DeputadoId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        Path::<String>::from_request_parts(parts, state)
+            .await
+            .map(|Path(id)| Self(id))
+            .map_err(|_| ApiError::invalid_param("id", "malformed path parameter"))
+    }
+}
+
+/// Check_encoding rejects raw query values whose `%` escapes are not two
+/// hex digits: malformed percent-encoding is a 400 `invalid_parameter`,
+/// not t2's lenient verbatim pass-through (which would search `%ZZ`).
+fn check_encoding(raw: Option<&str>) -> Result<(), ApiError> {
+    for pair in raw.unwrap_or("").split('&') {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        let b = value.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i] == b'%' {
+                if i + 2 >= b.len() || !b[i + 1].is_ascii_hexdigit() || !b[i + 2].is_ascii_hexdigit() {
+                    return Err(ApiError::invalid_param(key, "malformed percent-encoding"));
+                }
+                i += 3;
+            } else {
+                i += 1;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// List serves §5.3: mandate rows, decision-2 ordering, real
+/// `total_items` over the same filtered set (FR-4).
+async fn list(
+    State(state): State<AppState>,
+    query: DeputadoQuery,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let (rows, total) = db::read::deputados::list_mandates(
+        &state.pool, &query.filter, query.page.limit(), query.page.offset())
+        .await?;
+    let attribution = Attribution::current(&state.pool).await?;
+    let data = json_of(rows.into_iter().map(DeputadoDto::from).collect::<Vec<_>>())?;
+    Ok(envelope::ok_page(data, attribution, query.page.meta(total)))
+}
+
+/// Detail serves §5.4: most recent mandate + `source_url`; unknown id is
+/// the FR-3 `not_found`.
+async fn detail(
+    State(state): State<AppState>,
+    id: DeputadoId,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let row = db::read::deputados::detail(&state.pool, &id.0).await?.ok_or(ApiError::NotFound)?;
+    let attribution = Attribution::current(&state.pool).await?;
+    Ok(envelope::ok(json_of(DetailDto::from(row))?, attribution))
+}
+
+/// Votos serves §5.5: ballots across all mandates, `vote_date DESC`.
+/// Unknown id → 404; known id without ballots → 200 `[]` (A3 interim).
+async fn votos(
+    State(state): State<AppState>,
+    id: DeputadoId,
+    page: PageParams,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    if !db::read::deputados::exists(&state.pool, &id.0).await? {
+        return Err(ApiError::NotFound);
+    }
+    let (rows, total) = db::read::votes::by_deputado(&state.pool, &id.0, page.limit(), page.offset()).await?;
+    let attribution = Attribution::current(&state.pool).await?;
+    let data = json_of(rows.into_iter().map(VoteDto::from).collect::<Vec<_>>())?;
+    Ok(envelope::ok_page(data, attribution, page.meta(total)))
+}
+
+/// Json_of maps a serialization fault to the FR-3 500 (guard: no `unwrap`
+/// on the request path).
+fn json_of<T: Serialize>(value: T) -> Result<Value, ApiError> {
+    serde_json::to_value(value).map_err(|_| ApiError::Internal)
+}
+
+/// Router declares the deputado mount (`/api/v1`-relative, GET-only: other
+/// methods reach `root_router`'s FR-3-shaped 405 fallback).
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/deputados", any(not_ready))
-        .route("/deputados/{id}", any(detail_not_ready))
-        .route("/deputados/{id}/votos", any(not_ready))
-}
-
-/// Detail stub: same 404 shape, no pagination (§5.4 — t3 adds `Path` here).
-pub async fn detail_not_ready() -> ApiError {
-    ApiError::NotFound
+        .route("/deputados", get(list))
+        .route("/deputados/{id}", get(detail))
+        .route("/deputados/{id}/votos", get(votos))
 }
