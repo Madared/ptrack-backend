@@ -73,13 +73,12 @@ async fn ready_router_answers_fr3_shapes_for_unknown_path_and_method() {
 }
 
 #[tokio::test]
-async fn stub_mounts_answer_404_not_found_when_ready() {
-    // t2 pre-created paths exist; t4's body is still a stub (AC: not_found
-    // shape). t3's mounts are live: with a ready schema and an unreachable
-    // DB they answer the FR-3 503 instead — see api_deputados tests.
-    let (status, _, json) = send(AppState::test_state_ready(), Method::GET, "/api/v1/iniciativas", vec![]).await;
-    assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"));
-    for path in ["/api/v1/legislaturas", "/api/v1/partidos", "/api/v1/deputados", "/api/v1/deputados/x", "/api/v1/deputados/x/votos"] {
+async fn live_mounts_answer_503_fr3_when_ready_but_db_down() {
+    // All t2 pre-created mounts are live (t3, t4): with a ready schema and
+    // an unreachable DB every documented path answers the FR-3 503 — no
+    // stub 404s remain, and 503 (not 404/500) proves the gate + DbError
+    // mapping hold on the iniciativa mounts too (t4 QA failure path).
+    for path in ["/api/v1/legislaturas", "/api/v1/partidos", "/api/v1/deputados", "/api/v1/deputados/x", "/api/v1/deputados/x/votos", "/api/v1/iniciativas", "/api/v1/iniciativas/x", "/api/v1/iniciativas/x/votos"] {
         let (status, _, json) = send(AppState::test_state_ready(), Method::GET, path, vec![]).await;
         assert_eq!((status, code(&json)), (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"), "{path}");
     }
@@ -106,12 +105,12 @@ async fn pagination_matrix_rejects_bad_params_on_list_mounts() {
 
 #[tokio::test]
 async fn valid_pagination_params_pass_validation_on_list_mounts() {
-    // page=999999 is legal: validation passes and the stub answers its 404
-    // (real lists return 200 [] — proven live in api_deputados; t2 unit-
-    // tests the meta() math). Kept on the t4 stub mount for the 404 proof.
+    // page=999999 is legal: validation passes and the live mount reaches
+    // the DB (503 with the unreachable test pool proves validation-first;
+    // the 200 [] answer is proven live in api_deputados/api_iniciativas).
     for query in ["page=1", "page_size=100", "page=999999", "page=2&page_size=100"] {
         let (status, _, json) = send(AppState::test_state_ready(), Method::GET, &format!("/api/v1/iniciativas?{query}"), vec![]).await;
-        assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"), "{query} validated through");
+        assert_eq!((status, code(&json)), (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"), "{query} validated through");
     }
 }
 
@@ -179,17 +178,20 @@ async fn live_readyz_200_and_full_meta_shape() {
     assert!(age.num_minutes() >= -1, "data_as_of must not be in the future");
 }
 
-/// Builds a ready state on the real (migrated) pool when the gate env is on.
+/// Builds a ready state on a dedicated scratch DB (t4: same isolation as
+/// api_deputados/api_iniciativas — the shared `ptrack` DB belongs to t5
+/// and may carry forward migrations, e.g. 0050, that this branch does
+/// not embed; a per-suite scratch DB keeps the live gate hermetic).
 async fn live_state() -> Option<AppState> {
     if std::env::var("PTRACK_DB_TESTING").ok().as_deref() != Some("1") {
         eprintln!("skipping live-DB /meta test (set PTRACK_DB_TESTING=1)");
         return None;
     }
-    let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://localhost/ptrack".into());
-    let pool = sqlx::postgres::PgPoolOptions::new()
-        .acquire_timeout(std::time::Duration::from_secs(3))
-        .connect_lazy(&url)
-        .expect("live DSN parses");
+    let admin = sqlx::PgPool::connect("postgres://localhost/postgres").await.expect("admin");
+    sqlx::query("DROP DATABASE IF EXISTS ptrack_t2_test WITH (FORCE)").execute(&admin).await.expect("drop");
+    sqlx::query("CREATE DATABASE ptrack_t2_test").execute(&admin).await.expect("create");
+    admin.close().await;
+    let pool = sqlx::PgPool::connect("postgres://localhost/ptrack_t2_test").await.expect("scratch");
     ptrack_backend::db::run_migrations(&pool).await.expect("migrations apply");
     let state = AppState { pool, schema: ptrack_backend::state::SchemaState::new() };
     state.schema.set_ready();
