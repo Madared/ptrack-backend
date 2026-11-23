@@ -40,7 +40,11 @@ Operational endpoints today:
   service_unavailable` JSON until migrations complete (`api::gate`).
 - Live since t3 (§5.1–§5.5): `/legislaturas`, `/partidos`, `/deputados`
   (filters `legislatura_id`, `partido_id`, `?q=`), `/deputados/{id}`,
-  `/deputados/{id}/votos`. `/iniciativas*` still answers the stub 404 until t4.
+  `/deputados/{id}/votos`.
+- Live since t4 (§5.6–§5.8): `/iniciativas` (filters `legislatura_id`, `tipo`,
+  `estado`, `?q=` over title + official number), `/iniciativas/{id}` (events +
+  `votes_summary`, `null` until deputy-level ballots are ingested — A3),
+  `/iniciativas/{id}/votos`. The whole contract §5 surface is now served.
 - `GET /hello` is gone (scaffold removed with t2).
 
 All API routes live under `http://localhost:8080/api/v1`
