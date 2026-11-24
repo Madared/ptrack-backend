@@ -58,7 +58,7 @@ impl VoteKind {
     }
 }
 
-/// One roll-call event (table `votacao`); an initiative may have several.
+/// One roll-call event (table `roll_calls`); an initiative may have several.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RollCallVote {
     /// Opaque AR id (AD-6).

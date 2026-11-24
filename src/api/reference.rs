@@ -56,7 +56,7 @@ async fn legislatures(
     list_response(&state.pool, rows.into_iter().map(LegislatureDto::from).collect()).await
 }
 
-/// Partidos serves §5.2: the maintained party list, `acronym ASC`.
+/// Parties serves §5.2: the maintained party list, `acronym ASC`.
 async fn parties(State(state): State<AppState>) -> Result<(StatusCode, Json<Value>), ApiError> {
     let rows = db::read::reference::parties(&state.pool).await?;
     list_response(&state.pool, rows.into_iter().map(PartyDto::from).collect()).await

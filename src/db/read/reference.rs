@@ -19,7 +19,7 @@ pub async fn legislatures(pool: &PgPool) -> Result<Vec<Legislature>, DbError> {
     Ok(rows.into_iter().map(Legislature::from).collect())
 }
 
-/// Partidos returns the maintained party reference list ordered
+/// Parties returns the maintained party reference list ordered
 /// `acronym ASC` (§5.2); no pagination by contract.
 pub async fn parties(pool: &PgPool) -> Result<Vec<Party>, DbError> {
     let rows = sqlx::query_as::<_, PartyRow>(

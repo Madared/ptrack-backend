@@ -53,7 +53,7 @@ struct DetailDto { #[serde(flatten)] initiative: InitiativeDto, events: Vec<Even
 
 /// VoteDto is one §5.8 ballot row (FR-6 vocabulary, `raw_vote` only with
 /// `other`, vote-time party nullable per the §5.8 note). `vote_date` is
-/// never null: `votacao.vote_date` is NOT NULL in the schema, and a
+/// never null: `roll_calls.vote_date` is NOT NULL in the schema, and a
 /// raw-source-missing date is an ingestion-side default (t5/t6).
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -160,8 +160,8 @@ async fn detail(
     Ok(envelope::ok(envelope::json_of(data)?, attribution))
 }
 
-/// Votos serves §5.8: every stated ballot across the initiative's
-/// `votacao` rows, `deputy_name ASC`. Unknown id → 404; known id
+/// Votes serves §5.8: every stated ballot across the initiative's
+/// `roll_calls` rows, `deputy_name ASC`. Unknown id → 404; known id
 /// without roll-call votes → 200 `[]` (A3 interim serving behaviour).
 async fn votes(
     State(state): State<AppState>,

@@ -4,7 +4,7 @@
 //! who never took a seat are included. Only records the AR itself marks as
 //! seated are published as mandates, and every exclusion is counted and
 //! reported, never silently dropped (NFR-11). The RegistoBiografico side is
-//! [`registry`]. A2 topic split inside `parse_json/deputado`.
+//! [`registry`]. A2 topic split inside `parse_json/deputy`.
 
 use std::collections::BTreeSet;
 

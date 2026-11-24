@@ -2,7 +2,7 @@
 //! own record of who sat in a legislature, so it both confirms the InformacaoBase
 //! roster and supplies the people that file omits. Split from the deputy
 //! mapping under tech-lead ruling A2 (topic file inside the pre-approved
-//! `parse_json/deputado` module directory).
+//! `parse_json/deputy` module directory).
 
 use std::collections::BTreeSet;
 

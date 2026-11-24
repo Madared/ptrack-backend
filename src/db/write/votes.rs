@@ -1,6 +1,6 @@
-//! Vote dataset writers: `votacao` (with the A3 outcome columns),
+//! Vote dataset writers: `roll_calls` (with the A3 outcome columns),
 //! `party_block_votes` (party-level block, as published — A3/A4, the
-//! English SQL name mandated by `.pi/STYLE.md` rev 5) and `ballot` (one row =
+//! English SQL name mandated by `.pi/STYLE.md` rev 5) and `ballots` (one row =
 //! one deputy ballot the AR actually stated, contract §5.8).
 //! Owned by t5 (A2 split, A3 granularity, A4 divergers).
 

@@ -172,7 +172,7 @@ async fn detail(
     Ok(envelope::ok(json_of(DetailDto::from(row))?, attribution))
 }
 
-/// Votos serves §5.5: ballots across all mandates, `vote_date DESC`.
+/// Votes serves §5.5: ballots across all mandates, `vote_date DESC`.
 /// Unknown id → 404; known id without ballots → 200 `[]` (A3 interim).
 async fn votes(
     State(state): State<AppState>,

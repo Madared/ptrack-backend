@@ -71,7 +71,7 @@ fn publish_ballots(
     diverger_rows(roll_call_id, ctx.legislature_id, classified, ctx.index, rows.ballots.len() > before, rows);
 }
 
-/// One `votacao` row with its published outcome columns (A3).
+/// One `roll_calls` row with its published outcome columns (A3).
 fn row_of(
     roll_call_id: &str,
     vote_date: NaiveDate,
