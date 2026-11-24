@@ -177,6 +177,13 @@ fn golden_baseline_manifest_is_coherent() {
     let seed = format!("{}/tests/golden/seed/golden_seed.sql.gz", env!("CARGO_MANIFEST_DIR"));
     let bytes = std::fs::read(&seed).unwrap_or_else(|e| panic!("{seed}: {e}"));
     assert!(bytes.starts_with(&[0x1f, 0x8b]), "seed artifact is gzip");
+    let derived = state::seed_copy_counts().unwrap_or_else(|e| panic!("{e}"));
+    for table in state::TABLES {
+        let want = counts[table].as_i64().expect("manifest count is an integer");
+        let got = derived[table];
+        assert_eq!(got, want,
+            "provenance counts[{table}] = {want} but the seed dump has {got} COPY tuples");
+    }
     for (stem, _) in CASES {
         assert_eq!(data_as_of(&golden(stem)).as_deref(), Some(expected_as_of),
             "{stem}: body data_as_of must match the manifest");

@@ -7,6 +7,8 @@
 
 use ptrack_backend::state::{AppState, SchemaState};
 use sqlx::Row;
+use std::collections::HashMap;
+use std::io::Read;
 
 /// Endpoint-relevant tables whose row counts pin the captured baseline (R2).
 pub(crate) const TABLES: [&str; 10] = [
@@ -95,4 +97,39 @@ async fn row_count(pool: &sqlx::PgPool, table: &str) -> Result<i64, String> {
         .await
         .map(|row| row.get::<i64, _>("n"))
         .map_err(|e| e.to_string())
+}
+
+/// seed_copy_counts() decompresses the committed seed dump in memory and
+/// counts the COPY tuples per baseline table, entirely DB-free, so the
+/// coherence gate can pin `provenance.json` counts to the seed bytes
+/// themselves (POLICY R3). A table with no COPY block in the dump counts 0
+/// and therefore fails any non-zero manifest count.
+pub(crate) fn seed_copy_counts() -> Result<HashMap<&'static str, i64>, String> {
+    let path = format!("{}/tests/golden/seed/golden_seed.sql.gz", env!("CARGO_MANIFEST_DIR"));
+    let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
+    let mut dump = String::new();
+    flate2::read::GzDecoder::new(bytes.as_slice())
+        .read_to_string(&mut dump)
+        .map_err(|e| format!("{path}: not readable gzip: {e}"))?;
+    Ok(copy_tuple_counts(&dump))
+}
+
+/// copy_tuple_counts() walks the dump text: between a `COPY public.<table> (
+/// ... FROM stdin;` line and its terminating bare `\.` line every line is
+/// one tuple (pg_dump escapes real newlines, so a tuple is one line).
+fn copy_tuple_counts(dump: &str) -> HashMap<&'static str, i64> {
+    let mut counts: HashMap<&'static str, i64> = HashMap::from(TABLES.map(|t| (t, 0)));
+    let mut current: Option<&'static str> = None;
+    for line in dump.lines() {
+        current = match current {
+            Some(table) => {
+                if line != "\\." {
+                    *counts.get_mut(table).expect("known table") += 1;
+                }
+                (line != "\\.").then_some(table)
+            }
+            None => TABLES.into_iter().find(|&t| line.starts_with(&format!("COPY public.{t} ("))),
+        };
+    }
+    counts
 }

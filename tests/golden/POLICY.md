@@ -50,7 +50,9 @@ Anti-vacuity is preserved without a DB — these always run in every `cargo test
 
 - `replay_detects_a_renamed_wire_field`, `replay_detects_a_dropped_wire_key` (unchanged).
 - `golden_baseline_manifest_is_coherent` (new): `provenance.json` parses, seed artifact
-  exists in-tree, every `CASES` stem has a capture body.
+  exists in-tree, every `CASES` stem has a capture body; it also pins
+  `provenance.json`'s per-table counts to the seed dump's COPY blocks, so the
+  manifest can never drift silently from the committed seed.
 - CI job `golden`: provisions `ptrack_golden` from the seed and asserts neither gated test
   reports the SKIP line (fail the job on "golden gate SKIPPED" in test output). Local
   skips are allowed; CI skips are not.

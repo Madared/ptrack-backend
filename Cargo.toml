@@ -21,3 +21,6 @@ quick-xml = { version = "0.42.0", default-features = false }
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }
+# qa-lead-approved deviation (t1b coherence pin): test-only gzip decode of the
+# committed seed; no shipped binary depends on it (see merge request).
+flate2 = "1"
