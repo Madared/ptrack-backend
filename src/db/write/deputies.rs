@@ -1,11 +1,11 @@
-//! Deputy dataset writers: `deputado` person rows and `mandato` rows
+//! Deputy dataset writers: `deputy` person rows and `mandate` rows
 //! (contract §5.3, tech-lead decision 3). Owned by t5 (A2 split).
 
 use crate::db::ingest::DeputiesRows;
 use crate::db::write::Tx;
 use crate::db::DbError;
 use crate::domain::norm::norm;
-use crate::domain::DeputadoMandate;
+use crate::domain::DeputyMandate;
 
 /// Upsert a deputy person row; `name_norm` is derived via `domain::norm`.
 /// The A4.1 short-name columns are written by [`set_deputy_identity`]
@@ -17,7 +17,7 @@ pub async fn upsert_deputy<'e>(
     source_url: Option<&str>,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO deputado (id, name, name_norm, source_url) VALUES ($1, $2, $3, $4)
+        "INSERT INTO deputies (id, name, name_norm, source_url) VALUES ($1, $2, $3, $4)
          ON CONFLICT (id) DO UPDATE SET name = $2, name_norm = $3, source_url = $4",
     )
     .bind(id)
@@ -43,7 +43,7 @@ pub async fn set_deputy_identity<'e>(
     row: &crate::db::ingest::DeputyRow,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "UPDATE deputado SET short_name = $2, short_name_norm = $3, short_name_source = $4
+        "UPDATE deputies SET short_name = $2, short_name_norm = $3, short_name_source = $4
          WHERE id = $1",
     )
     .bind(&row.person.id)
@@ -58,14 +58,14 @@ pub async fn set_deputy_identity<'e>(
 /// Upsert a mandate row (person × legislature, party at mandate time).
 pub async fn upsert_mandate<'e>(
     tx: impl sqlx::PgExecutor<'e>,
-    m: &DeputadoMandate,
+    m: &DeputyMandate,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO mandato (deputado_id, legislatura_id, partido_id, constituency) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (deputado_id, legislatura_id) DO UPDATE SET partido_id = $3, constituency = $4",
+        "INSERT INTO mandates (deputy_id, legislature_id, party_id, constituency) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (deputy_id, legislature_id) DO UPDATE SET party_id = $3, constituency = $4",
     )
-    .bind(&m.deputado_id)
-    .bind(&m.legislatura_id)
+    .bind(&m.deputy_id)
+    .bind(&m.legislature_id)
     .bind(m.party.as_ref().map(|p| p.id.clone()))
     .bind(m.constituency.as_deref())
     .execute(tx)

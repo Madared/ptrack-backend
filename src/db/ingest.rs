@@ -11,7 +11,7 @@ pub(crate) mod telemetry;
 
 use crate::db::DbError;
 use crate::db::write::Tx;
-use crate::domain::{Initiative, Legislatura, RollCallVote, VoteKind, VoteRecord};
+use crate::domain::{Initiative, Legislature, RollCallVote, VoteKind, VoteRecord};
 
 pub use detail::{resolution_summary_lines, row_count_detail, skip_summary_lines};
 pub use roster::{DeputyIndexRow, DeputyRow, DeputiesRows, ReferenceRows};
@@ -59,7 +59,7 @@ pub struct PartyVoteRow {
     pub member_count: Option<i32>,
 }
 
-/// Rows written by the `iniciativas` replace.
+/// Rows written by the `initiatives` replace.
 #[derive(Debug, Clone, Default)]
 pub struct InitiativeRows {
     /// Initiative rows with embedded authors and trail events.
@@ -74,7 +74,7 @@ pub struct InitiativeRows {
     /// A4 skip-and-log telemetry of the divergence extraction.
     pub telemetry: SkipTelemetry,
     /// Legislature the export names and dates, for the same FK closure.
-    pub closure: Vec<Legislatura>,
+    pub closure: Vec<Legislature>,
 }
 
 impl InitiativeRows {
@@ -87,11 +87,11 @@ impl InitiativeRows {
 /// Rows produced for one served dataset, in the shape the writers consume.
 #[derive(Debug, Clone)]
 pub enum DatasetRows {
-    /// `legislaturas` / `partidos` replace.
+    /// `legislatures` / `parties` replace.
     Reference(ReferenceRows),
-    /// `deputados` replace (persons + mandates).
+    /// `deputies` replace (persons + mandates).
     Deputies(DeputiesRows),
-    /// `iniciativas` replace (initiatives, roll calls, blocks, ballots).
+    /// `initiatives` replace (initiatives, roll calls, blocks, ballots).
     Initiatives(InitiativeRows),
 }
 

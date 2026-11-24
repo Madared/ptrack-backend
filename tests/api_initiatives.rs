@@ -1,7 +1,7 @@
 //! t4 integration suite for contract §5.6–§5.8 (+ §5.9 catalogs) over
 //! `api::root_router`: hermetic validation/FR-3 half (unreachable DSN, green
 //! without PG, NFR-13) plus a `PTRACK_DB_TESTING=1`-gated live half on a
-//! scratch DB — A3/A4 proof via fixture-inserted `voto` rows (never t5/t6 data).
+//! scratch DB — A3/A4 proof via fixture-inserted `ballots` rows (never t5/t6 data).
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
@@ -69,20 +69,20 @@ async fn t4_mounts_answer_503_fr3_json_when_db_is_down() {
 
 // ---- live DB: fixture-backed acceptance (gated, skipped without PG) ----
 const FIXTURE: &[&str] = &[
-    "INSERT INTO legislatura VALUES ('l-17',17,'2025-06-05',NULL), ('l-16',16,'2023-04-12','2025-06-04')",
-    "INSERT INTO partido VALUES ('psd','PSD','Partido Social Democrata'), ('ps','PS','Partido Socialista'), ('cdu','CDU','Coligação Democrática Unitária')",
-    "INSERT INTO deputado (id,name,name_norm,source_url) VALUES ('1001','Ana Silva','ana silva','https://x/1001'), ('1002','Beatriz Costa','beatriz costa',NULL), ('1003','Carlos Nunes','carlos nunes',NULL), ('1004','Ana Duarte','ana duarte',NULL)",
-    "INSERT INTO mandato VALUES ('1001','l-17','psd','Lisboa'), ('1002','l-17','ps','Porto'), ('1003','l-17','cdu','Setúbal'), ('1004','l-17','psd','Faro')",
-    "INSERT INTO iniciativa (id,legislatura_id,title,title_norm,number,number_norm,tipo,estado,last_event_date,source_url) VALUES ('i-1','l-17','Projeto de Lei n.º 12/XVII','projeto de lei n.º 12/xvii','12/XVII','12/xvii','Projeto de Lei','Em votação','2026-03-10','https://parlamento.pt/i-1'), ('i-2','l-17','Resolução sobre a Unanimidade','resolucao sobre a unanimidade',NULL,NULL,'Resolução',NULL,'2026-04-02',NULL), ('i-3','l-16','Lei de Autorização Legislativa','lei de autorizacao legislativa','88/XVI','88/xvi','Proposta de Lei','Promulgada','2024-01-20','https://parlamento.pt/i-3'), ('i-4','l-17','Criação da Zona Única de Leitura','criacao da zona unica de leitura',NULL,NULL,'Veto','Arquivada','2026-01-05',NULL), ('i-5','l-17','Moção sem Atividade','mocao sem atividade',NULL,NULL,'Moção',NULL,NULL,NULL), ('i-6','l-16','Resolução Anterior','resolucao anterior',NULL,NULL,'Resolução','Arquivada','2024-01-20',NULL)",
-    "INSERT INTO author (iniciativa_id,position,name,party_acronym) VALUES ('i-1',0,'Ana Silva','PSD'), ('i-1',1,'Carlos Nunes',NULL), ('i-3',0,'Maria Antiga','PS')",
-    "INSERT INTO iniciativa_event (id,iniciativa_id,event_date,tipo,descricao,ordinal) VALUES ('e-1','i-1','2026-01-15','Submissão na Mesa','Entregue na Mesa',0), ('e-2','i-1','2026-03-10','Votação plenária','Aprovado por unanimidade.',1), ('e-3','i-2',NULL,'Publicação',NULL,0), ('e-4','i-2','2026-04-02','Discussão na especialidade','Em apreciação',1)",
-    "INSERT INTO votacao (id,iniciativa_id,legislatura_id,vote_date) VALUES ('v-1','i-1','l-17','2026-03-10'), ('v-2','i-1','l-17','2026-03-05'), ('v-3','i-3','l-16','2024-01-20'), ('v-4','i-4','l-17','2026-01-05'), ('v-5','i-6','l-16','2024-01-12'), ('v-6','i-6','l-16','2024-01-15')",
-    "INSERT INTO voto (votacao_id,deputado_id,vote,raw_vote,party_acronym,vote_source) VALUES ('v-1','1001','favorable',NULL,'PSD','roll_call'), ('v-1','1002','against',NULL,'PS','roll_call'), ('v-1','1003','other','«Abstencão»',NULL,'roll_call'), ('v-1','1004','absent',NULL,'CDU','roll_call'), ('v-2','1001','abstention',NULL,'PSD','roll_call'), ('v-4','1002','against',NULL,'PS','recorded_divergence'), ('v-4','1003','favorable',NULL,'PCP','recorded_divergence'), ('v-4','1004','abstention',NULL,'PSD','recorded_divergence'), ('v-5','1001','favorable',NULL,'PSD','roll_call'), ('v-5','1002','favorable',NULL,'PS','roll_call'), ('v-5','1003','against',NULL,'CDU','roll_call'), ('v-6','1002','abstention',NULL,'PS','recorded_divergence'), ('v-6','1004','against',NULL,'PSD','recorded_divergence')",
+    "INSERT INTO legislatures VALUES ('l-17',17,'2025-06-05',NULL), ('l-16',16,'2023-04-12','2025-06-04')",
+    "INSERT INTO parties VALUES ('psd','PSD','Partido Social Democrata'), ('ps','PS','Partido Socialista'), ('cdu','CDU','Coligação Democrática Unitária')",
+    "INSERT INTO deputies (id,name,name_norm,source_url) VALUES ('1001','Ana Silva','ana silva','https://x/1001'), ('1002','Beatriz Costa','beatriz costa',NULL), ('1003','Carlos Nunes','carlos nunes',NULL), ('1004','Ana Duarte','ana duarte',NULL)",
+    "INSERT INTO mandates VALUES ('1001','l-17','psd','Lisboa'), ('1002','l-17','ps','Porto'), ('1003','l-17','cdu','Setúbal'), ('1004','l-17','psd','Faro')",
+    "INSERT INTO initiatives (id,legislature_id,title,title_norm,number,number_norm,tipo,estado,last_event_date,source_url) VALUES ('i-1','l-17','Projeto de Lei n.º 12/XVII','projeto de lei n.º 12/xvii','12/XVII','12/xvii','Projeto de Lei','Em votação','2026-03-10','https://parlamento.pt/i-1'), ('i-2','l-17','Resolução sobre a Unanimidade','resolucao sobre a unanimidade',NULL,NULL,'Resolução',NULL,'2026-04-02',NULL), ('i-3','l-16','Lei de Autorização Legislativa','lei de autorizacao legislativa','88/XVI','88/xvi','Proposta de Lei','Promulgada','2024-01-20','https://parlamento.pt/i-3'), ('i-4','l-17','Criação da Zona Única de Leitura','criacao da zona unica de leitura',NULL,NULL,'Veto','Arquivada','2026-01-05',NULL), ('i-5','l-17','Moção sem Atividade','mocao sem atividade',NULL,NULL,'Moção',NULL,NULL,NULL), ('i-6','l-16','Resolução Anterior','resolucao anterior',NULL,NULL,'Resolução','Arquivada','2024-01-20',NULL)",
+    "INSERT INTO author (initiative_id,position,name,party_acronym) VALUES ('i-1',0,'Ana Silva','PSD'), ('i-1',1,'Carlos Nunes',NULL), ('i-3',0,'Maria Antiga','PS')",
+    "INSERT INTO initiative_events (id,initiative_id,event_date,tipo,descricao,ordinal) VALUES ('e-1','i-1','2026-01-15','Submissão na Mesa','Entregue na Mesa',0), ('e-2','i-1','2026-03-10','Votação plenária','Aprovado por unanimidade.',1), ('e-3','i-2',NULL,'Publicação',NULL,0), ('e-4','i-2','2026-04-02','Discussão na especialidade','Em apreciação',1)",
+    "INSERT INTO roll_calls (id,initiative_id,legislature_id,vote_date) VALUES ('v-1','i-1','l-17','2026-03-10'), ('v-2','i-1','l-17','2026-03-05'), ('v-3','i-3','l-16','2024-01-20'), ('v-4','i-4','l-17','2026-01-05'), ('v-5','i-6','l-16','2024-01-12'), ('v-6','i-6','l-16','2024-01-15')",
+    "INSERT INTO ballots (roll_call_id,deputy_id,vote,raw_vote,party_acronym,vote_source) VALUES ('v-1','1001','favorable',NULL,'PSD','roll_call'), ('v-1','1002','against',NULL,'PS','roll_call'), ('v-1','1003','other','«Abstencão»',NULL,'roll_call'), ('v-1','1004','absent',NULL,'CDU','roll_call'), ('v-2','1001','abstention',NULL,'PSD','roll_call'), ('v-4','1002','against',NULL,'PS','recorded_divergence'), ('v-4','1003','favorable',NULL,'PCP','recorded_divergence'), ('v-4','1004','abstention',NULL,'PSD','recorded_divergence'), ('v-5','1001','favorable',NULL,'PSD','roll_call'), ('v-5','1002','favorable',NULL,'PS','roll_call'), ('v-5','1003','against',NULL,'CDU','roll_call'), ('v-6','1002','abstention',NULL,'PS','recorded_divergence'), ('v-6','1004','against',NULL,'PSD','recorded_divergence')",
     "INSERT INTO ingestion_freshness VALUES ('iniciativas','l-17','2026-11-20T03:12:44Z','https://parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx',4), ('iniciativas','l-16','2025-01-01T00:00:00Z','https://parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx',2)",
 ];
 
 #[tokio::test]
-async fn live_iniciativas_suite() {
+async fn live_initiatives_suite() {
     let Some(state) = live_state().await else { return };
     list_fields_and_order(&state).await;
     search(&state).await;
@@ -154,7 +154,7 @@ async fn detail(state: &AppState) {    let (status, _, json) = send(state.clone(
 async fn votos(state: &AppState) {
     let (status, _, json) = send(state.clone(), "/api/v1/iniciativas/nope/votos").await;
     assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"));
-    empty_list(state, "/api/v1/iniciativas/i-3/votos").await; // votacao, no ballots: 200 [] (A3)
+    empty_list(state, "/api/v1/iniciativas/i-3/votos").await; // roll_call, no ballots: 200 [] (A3)
     assert_eq!((strs(&data(state, "/api/v1/iniciativas/i-4/votos").await, "vote"), strs(&data(state, "/api/v1/iniciativas/i-6/votos").await, "vote")), ("abstention,against,favorable".to_owned(), "against,favorable,abstention,favorable,against".to_owned()), "A4 §6: §5.8 still lists the recorded individuals — 3 divergers whose roll call publishes no summary, and a mixed roll call lists every stated ballot (only the tally is gated)");
     let v = data(state, "/api/v1/iniciativas/i-1/votos").await;
     assert_eq!(key_join(&v[0]), "deputado_id,deputado_name,party_acronym,raw_vote,vote,vote_date");
@@ -175,7 +175,7 @@ async fn catalogs(state: &AppState) {    let m = data(state, "/api/v1/meta").awa
     assert_eq!(m["datasets"][0]["name"], "iniciativas");
     assert_eq!(m["datasets"][0]["last_updated"], "2026-11-20T03:12:44Z", "per-dataset MAX (§5.9, FR-31)");
     let pool = &state.pool;
-    sqlx::query("INSERT INTO iniciativa (id,legislatura_id,title,title_norm,tipo,estado) VALUES ('i-9','l-16','Simulada Backfill','simulada backfill','Proposta de Resolução','Caducada')").execute(pool).await.expect("seed");
+    sqlx::query("INSERT INTO initiatives (id,legislature_id,title,title_norm,tipo,estado) VALUES ('i-9','l-16','Simulada Backfill','simulada backfill','Proposta de Resolução','Caducada')").execute(pool).await.expect("seed");
     let m2 = data(state, "/api/v1/meta").await;
     assert_eq!(m2["filters"]["iniciativas"]["estado"], json!(["Arquivada","Caducada","Em votação","Promulgada"]), "catalog grows without code change (AC5)");
     assert_eq!(m2["filters"]["iniciativas"]["tipo"].as_array().expect("t").len(), 6);

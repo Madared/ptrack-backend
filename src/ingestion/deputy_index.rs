@@ -1,8 +1,8 @@
 //! A4 identity resolution for recorded divergers, as amended by tech-lead
 //! ruling A4.1: the AR `detalhe` names people without cad ids, so a printed
 //! name is resolved by LOOKUP with precedence, never by guess. The index is
-//! built once per dataset run from one `db/` query (`deputado ⋈ mandato ⋈
-//! partido`, NFR-8: no per-name query) and passed to the pure parser by
+//! built once per dataset run from one `db/` query (`deputy ⋈ mandate ⋈
+//! party`, NFR-8: no per-name query) and passed to the pure parser by
 //! reference.
 //!
 //! Key order (A4.1 ruling 1c): **official full name first, published
@@ -93,7 +93,7 @@ impl DeputyIndex {
         index
     }
 
-    /// True when the index holds no people at all (a `--dataset iniciativas`
+    /// True when the index holds no people at all (a `--dataset initiatives`
     /// run before any deputies exist): every diverger is then
     /// `unknown_deputy` and the run still succeeds (A4 §3 degradation).
     pub fn is_empty(&self) -> bool {

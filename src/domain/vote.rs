@@ -58,15 +58,15 @@ impl VoteKind {
     }
 }
 
-/// One roll-call event (table `votacao`); an iniciativa may have several.
+/// One roll-call event (table `votacao`); an initiative may have several.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RollCallVote {
     /// Opaque AR id (AD-6).
     pub id: String,
-    /// Iniciativa this roll-call votes on.
-    pub iniciativa_id: String,
+    /// Initiative this roll-call votes on.
+    pub initiative_id: String,
     /// Legislature the roll-call happened in.
-    pub legislatura_id: String,
+    pub legislature_id: String,
     /// Date of the vote.
     pub vote_date: chrono::NaiveDate,
     /// Optional roll-call title.
@@ -81,9 +81,9 @@ pub struct RollCallVote {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VoteRecord {
     /// Roll call this ballot belongs to.
-    pub votacao_id: String,
+    pub roll_call_id: String,
     /// Voting deputy.
-    pub deputado_id: String,
+    pub deputy_id: String,
     /// Normalized outcome (FR-6).
     pub vote: VoteKind,
     /// Original AR value, present only when `vote` is `Other` (§4).
@@ -128,10 +128,10 @@ impl BallotSource {
 /// 0052 CHECK vocabulary).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub enum NameKey {
-    /// Matched `deputado.name_norm` (the official full name).
+    /// Matched `deputy.name_norm` (the official full name).
     #[default]
     Full,
-    /// Matched `deputado.short_name_norm` (the published parliamentary name,
+    /// Matched `deputy.short_name_norm` (the published parliamentary name,
     /// A4.1 ruling 1c: accepted only with acronym agreement).
     Parliamentary,
 }

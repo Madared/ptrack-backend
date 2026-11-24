@@ -41,7 +41,7 @@ fn named_individuals_become_recorded_divergence_ballots() {
     assert_eq!(ballot.vote, VoteKind::Against);
     assert_eq!(ballot.provenance.as_deref(), Some("Maria Silva (PS) under \"Contra\""));
     assert_eq!(ballot.party_acronym.as_deref(), Some("PS"));
-    assert_eq!(ballot.votacao_id, "7");
+    assert_eq!(ballot.roll_call_id, "7");
 }
 
 #[test]

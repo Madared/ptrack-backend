@@ -40,7 +40,7 @@ fn bare_array_root_parses_and_keeps_the_published_trail() {
 }
 
 #[test]
-fn casing_drift_and_nested_votacao_are_accepted() {
+fn casing_drift_and_nested_roll_calls_are_accepted() {
     let (rows, _) = parsed(Dataset::Initiatives, &initiatives("iniciativas_xvii.json.txt"));
     let DatasetRows::Initiatives(data) = rows else { panic!("wrong shape") };
     // record 2 arrives with a lowercase `iniTitulo` and capitalized vote keys
@@ -107,7 +107,7 @@ fn party_blocks_are_captured_and_no_ballot_is_invented() {
 }
 
 #[test]
-fn a_payload_that_states_ballots_produces_voto_rows_only_as_stated() {
+fn a_payload_that_states_ballots_produces_ballot_rows_only_as_stated() {
     let (rows, warnings) = parsed(Dataset::Initiatives, &initiatives("iniciativas_ballots.json.txt"));
     let DatasetRows::Initiatives(data) = rows else { panic!("wrong shape") };
     assert_eq!(data.roll_calls.len(), 1);
@@ -116,8 +116,8 @@ fn a_payload_that_states_ballots_produces_voto_rows_only_as_stated() {
     assert_eq!(kinds, ["favorable", "abstention", "against", "other"]);
     let other = data.ballots.iter().find(|v| v.vote.as_str() == "other").unwrap();
     assert_eq!(other.raw_vote.as_deref(), Some("n/i"), "unmapped value preserved verbatim");
-    assert_eq!(other.deputado_id, "950004");
-    assert!(data.ballots.iter().all(|v| v.votacao_id == "190003"));
+    assert_eq!(other.deputy_id, "950004");
+    assert!(data.ballots.iter().all(|v| v.roll_call_id == "190003"));
     assert!(!warnings.is_empty());
 }
 

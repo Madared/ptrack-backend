@@ -1,8 +1,8 @@
-//! Deputies: the person row and the person×legislatura mandate view (§5.3).
+//! Deputies: the person row and the person×legislature mandate view (§5.3).
 
 /// A deputy as a person: one row per AR cad id (AD-6).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Deputado {
+pub struct Deputy {
     /// Opaque AR cad id.
     pub id: String,
     /// Name as published (Portuguese values, never translated, NFR-11).
@@ -21,9 +21,9 @@ pub struct PartyRef {
 /// One mandate: a person within a legislature, optionally on a party's list
 /// (tech-lead decision 3 — this is what `/deputados` lists).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeputadoMandate {
+pub struct DeputyMandate {
     /// Person id.
-    pub deputado_id: String,
+    pub deputy_id: String,
     /// Person name (denormalized for the list row).
     pub name: String,
     /// Party for this mandate; `None` when published without one.
@@ -31,5 +31,5 @@ pub struct DeputadoMandate {
     /// Electoral constituency, opaque AR value.
     pub constituency: Option<String>,
     /// Legislature this mandate belongs to.
-    pub legislatura_id: String,
+    pub legislature_id: String,
 }

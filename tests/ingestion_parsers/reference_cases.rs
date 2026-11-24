@@ -1,5 +1,5 @@
 //! Fixture-driven tests for the reference families (FR-9): InformacaoBase →
-//! `legislatura`/`partido`, and the deputies roster InformacaoBase and
+//! `legislature`/`party`, and the deputies roster InformacaoBase and
 //! RegistoBiografico must agree on (who held a seat, party at mandate time,
 //! constituency, sentinel values, foreign-key closure).
 
@@ -58,18 +58,18 @@ fn assert_skip_warnings(warnings: &[String]) {
 
 /// Per-deputy mandate facts, each stating the published rule it proves.
 fn assert_mandate_details(data: &ptrack_backend::db::ingest::DeputiesRows) {
-    let lisbon = data.mandates.iter().find(|m| m.deputado_id == "950001").unwrap();
+    let lisbon = data.mandates.iter().find(|m| m.deputy_id == "950001").unwrap();
     assert_eq!(lisbon.constituency.as_deref(), Some("Lisboa"));
     assert_eq!(lisbon.party.as_ref().unwrap().id, "ps");
-    assert_eq!(lisbon.legislatura_id, "XVII");
+    assert_eq!(lisbon.legislature_id, "XVII");
     // latest affiliation wins for the person whose group entry was renewed
-    let switcher = data.mandates.iter().find(|m| m.deputado_id == "950002").unwrap();
+    let switcher = data.mandates.iter().find(|m| m.deputy_id == "950002").unwrap();
     assert_eq!(switcher.party.as_ref().unwrap().acronym, "PSD");
     // the sentinel circle normalizes to NULL, never to "—"
-    let no_circle = data.mandates.iter().find(|m| m.deputado_id == "950003").unwrap();
+    let no_circle = data.mandates.iter().find(|m| m.deputy_id == "950003").unwrap();
     assert_eq!(no_circle.constituency, None);
     // a group outside GruposParlamentares keeps the mandate and joins the closure
-    let mixed = data.mandates.iter().find(|m| m.deputado_id == "950004").unwrap();
+    let mixed = data.mandates.iter().find(|m| m.deputy_id == "950004").unwrap();
     assert_eq!(mixed.party.as_ref().unwrap().id, "misto");
     assert!(data.closure.parties.iter().any(|p| p.id == "misto"));
 }

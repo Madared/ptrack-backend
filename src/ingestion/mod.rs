@@ -21,14 +21,14 @@ use crate::db::DbError;
 /// datasets of the current-legislature replace (FR-31 phase 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dataset {
-    /// `legislatura` rows (reference).
+    /// `legislature` rows (reference).
     Legislatures,
-    /// `partido` rows (reference).
+    /// `party` rows (reference).
     Parties,
-    /// `deputado` + `mandato` rows.
+    /// `deputy` + `mandate` rows.
     Deputies,
-    /// `iniciativa`, `author`, `iniciativa_event`, `votacao`,
-    /// `party_block_votes` (A3/A4 rev-5 spelling) and `voto` rows.
+    /// `initiatives`, `author`, `initiative_events`, `roll_calls`,
+    /// `party_block_votes` (A3/A4 rev-5 spelling) and `ballots` rows.
     Initiatives,
 }
 
@@ -110,7 +110,7 @@ impl Source {
     }
 }
 
-/// Which legislature to ingest (`--legislatura current|<number>`). Historical
+/// Which legislature to ingest (`--legislature current|<number>`). Historical
 /// backfill (t6) is only ever reached through `Number`, never by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LegislatureSelector {

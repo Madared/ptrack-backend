@@ -1,19 +1,19 @@
-//! Reference dataset writers: `legislatura` + `partido` (contract §5.1/§5.2).
+//! Reference dataset writers: `legislature` + `party` (contract §5.1/§5.2).
 //! Every statement is an upsert, so re-running a payload changes zero rows
 //! (FR-14). Owned by t5 (A2 split of `db::write`).
 
 use crate::db::ingest::ReferenceRows;
 use crate::db::write::Tx;
 use crate::db::DbError;
-use crate::domain::{Legislatura, Partido};
+use crate::domain::{Legislature, Party};
 
 /// Upsert a legislature.
 pub async fn upsert_legislature<'e>(
     tx: impl sqlx::PgExecutor<'e>,
-    l: &Legislatura,
+    l: &Legislature,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO legislatura (id, number, start_date, end_date) VALUES ($1, $2, $3, $4)
+        "INSERT INTO legislatures (id, number, start_date, end_date) VALUES ($1, $2, $3, $4)
          ON CONFLICT (id) DO UPDATE SET number = $2, start_date = $3, end_date = $4",
     )
     .bind(&l.id)
@@ -28,10 +28,10 @@ pub async fn upsert_legislature<'e>(
 /// Upsert a party (id = lowercase acronym, schema rule).
 pub async fn upsert_party<'e>(
     tx: impl sqlx::PgExecutor<'e>,
-    p: &Partido,
+    p: &Party,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO partido (id, acronym, name) VALUES ($1, $2, $3)
+        "INSERT INTO parties (id, acronym, name) VALUES ($1, $2, $3)
          ON CONFLICT (id) DO UPDATE SET acronym = $2, name = $3",
     )
     .bind(&p.id)
@@ -54,12 +54,12 @@ pub async fn write_reference(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<()
 }
 
 /// Insert-only legislature replace: the FK closure of a dataset run that did
-/// not include the `legislaturas` dataset. Existing rows keep the values the
+/// not include the `legislatures` dataset. Existing rows keep the values the
 /// reference dataset authored (`DO NOTHING`), so freshness stays honest.
-pub async fn write_legislature_closure(tx: &mut Tx<'_>, rows: &[Legislatura]) -> Result<(), DbError> {
+pub async fn write_legislature_closure(tx: &mut Tx<'_>, rows: &[Legislature]) -> Result<(), DbError> {
     for l in rows {
         sqlx::query(
-            "INSERT INTO legislatura (id, number, start_date, end_date) VALUES ($1, $2, $3, $4)
+            "INSERT INTO legislatures (id, number, start_date, end_date) VALUES ($1, $2, $3, $4)
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(&l.id)
@@ -72,11 +72,11 @@ pub async fn write_legislature_closure(tx: &mut Tx<'_>, rows: &[Legislatura]) ->
     Ok(())
 }
 
-/// Insert-only party rows for the FK closure of the `deputados` replace.
-pub async fn write_party_closure(tx: &mut Tx<'_>, rows: &[Partido]) -> Result<(), DbError> {
+/// Insert-only party rows for the FK closure of the `deputies` replace.
+pub async fn write_party_closure(tx: &mut Tx<'_>, rows: &[Party]) -> Result<(), DbError> {
     for p in rows {
         sqlx::query(
-            "INSERT INTO partido (id, acronym, name) VALUES ($1, $2, $3)
+            "INSERT INTO parties (id, acronym, name) VALUES ($1, $2, $3)
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(&p.id)
@@ -89,7 +89,7 @@ pub async fn write_party_closure(tx: &mut Tx<'_>, rows: &[Partido]) -> Result<()
 }
 
 /// Reference closure of any dataset run: parties then legislatures (mandates
-/// reference both; `mandato.partido_id` is nullable so order is free).
+/// reference both; `mandate.party_id` is nullable so order is free).
 pub async fn write_closure(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<(), DbError> {
     write_legislature_closure(tx, &rows.legislatures).await?;
     write_party_closure(tx, &rows.parties).await

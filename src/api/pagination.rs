@@ -86,7 +86,7 @@ pub fn query_params(raw: Option<&str>) -> HashMap<String, String> {
 }
 
 /// Query_value reads one decoded parameter; empty strings count as absent
-/// (t3 spec: `?partido_id=` behaves like the filter not being sent).
+/// (t3 spec: `?party_id=` behaves like the filter not being sent).
 pub fn query_value<'a>(params: &'a HashMap<String, String>, key: &str) -> Option<&'a str> {
     params.get(key).map(String::as_str).filter(|v| !v.is_empty())
 }

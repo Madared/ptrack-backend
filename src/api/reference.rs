@@ -14,13 +14,13 @@ use sqlx::PgPool;
 use crate::api::envelope::{self, Attribution};
 use crate::api::error::ApiError;
 use crate::db;
-use crate::domain::{Legislatura, Partido};
+use crate::domain::{Legislature, Party};
 use crate::state::AppState;
 
 /// §5.1 row; `end_date` serializes as null while the legislature is open.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-struct LegislaturaDto {
+struct LegislatureDto {
     id: String,
     number: i32,
     start_date: chrono::NaiveDate,
@@ -30,36 +30,36 @@ struct LegislaturaDto {
 /// §5.2 row (all three fields required by contract).
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-struct PartidoDto {
+struct PartyDto {
     id: String,
     acronym: String,
     name: String,
 }
 
-impl From<Legislatura> for LegislaturaDto {
-    fn from(l: Legislatura) -> Self {
+impl From<Legislature> for LegislatureDto {
+    fn from(l: Legislature) -> Self {
         Self { id: l.id, number: l.number, start_date: l.start_date, end_date: l.end_date }
     }
 }
 
-impl From<Partido> for PartidoDto {
-    fn from(p: Partido) -> Self {
+impl From<Party> for PartyDto {
+    fn from(p: Party) -> Self {
         Self { id: p.id, acronym: p.acronym, name: p.name }
     }
 }
 
-/// Legislaturas serves §5.1: every ingested legislature, `number DESC`.
-async fn legislaturas(
+/// Legislatures serves §5.1: every ingested legislature, `number DESC`.
+async fn legislatures(
     State(state): State<AppState>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let rows = db::read::reference::legislaturas(&state.pool).await?;
-    list_response(&state.pool, rows.into_iter().map(LegislaturaDto::from).collect()).await
+    let rows = db::read::reference::legislatures(&state.pool).await?;
+    list_response(&state.pool, rows.into_iter().map(LegislatureDto::from).collect()).await
 }
 
 /// Partidos serves §5.2: the maintained party list, `acronym ASC`.
-async fn partidos(State(state): State<AppState>) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let rows = db::read::reference::partidos(&state.pool).await?;
-    list_response(&state.pool, rows.into_iter().map(PartidoDto::from).collect()).await
+async fn parties(State(state): State<AppState>) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let rows = db::read::reference::parties(&state.pool).await?;
+    list_response(&state.pool, rows.into_iter().map(PartyDto::from).collect()).await
 }
 
 /// List_response is the shared no-pagination 2xx path (FR-2): attribution
@@ -79,6 +79,6 @@ async fn list_response<T: Serialize>(
 /// other methods reach `root_router`'s FR-3-shaped 405 fallback).
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/legislaturas", get(legislaturas))
-        .route("/partidos", get(partidos))
+        .route("/legislaturas", get(legislatures))
+        .route("/partidos", get(parties))
 }

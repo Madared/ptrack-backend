@@ -44,7 +44,7 @@ async fn group_only_replace_publishes_no_ballots_and_keeps_outcome_columns() {
     assert_eq!(count(&pool, "party_block_votes").await, 2, "party blocks as published");
     assert_eq!(count(&pool, "voto").await, 0, "nothing was invented (A3)");
     let (unanimous, publication): (Option<bool>, Option<String>) = sqlx::query_as(
-        "SELECT unanimous, publication FROM votacao WHERE id = '190001'",
+        "SELECT unanimous, publication FROM roll_calls WHERE id = '190001'",
     )
     .fetch_one(&pool)
     .await
@@ -59,7 +59,7 @@ async fn stated_ballot_is_published_exactly_once() {
     assert_eq!(count(&pool, "voto").await, 1);
     assert_eq!(count(&pool, "party_block_votes").await, 2, "no duplicate block rows");
     let mapped: (Option<String>,) =
-        sqlx::query_as("SELECT raw_vote FROM voto WHERE deputado_id = 'd-1'")
+        sqlx::query_as("SELECT raw_vote FROM ballots WHERE deputy_id = 'd-1'")
             .fetch_one(&pool)
             .await
             .unwrap();

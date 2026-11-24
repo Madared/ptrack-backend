@@ -113,7 +113,7 @@ pub fn folders(html: &str, base: &str) -> Result<Vec<Folder>, IngestError> {
     Ok(list)
 }
 
-/// `Pasta XVII Legislatura` → `XVII`.
+/// `Pasta XVII Legislature` → `XVII`.
 fn folder_label_of(title: &str) -> Option<&str> {
     let pasta = title.strip_prefix("Pasta ")?.trim();
     let label = pasta.trim_end_matches(" Legislatura").trim();

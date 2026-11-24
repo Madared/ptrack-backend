@@ -19,8 +19,8 @@ fn ballots(rows: &DatasetRows) -> Vec<(String, String, BallotSource, Option<Stri
         .iter()
         .map(|b| {
             (
-                b.votacao_id.clone(),
-                b.deputado_id.clone(),
+                b.roll_call_id.clone(),
+                b.deputy_id.clone(),
                 b.vote_source,
                 b.provenance.clone(),
             )

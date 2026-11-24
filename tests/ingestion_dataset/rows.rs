@@ -3,7 +3,7 @@
 
 use ptrack_backend::db::ingest;
 use ptrack_backend::domain::{
-    Deputado, DeputadoMandate, Event, Initiative, Legislatura, Partido, PartyRef, RollCallVote,
+    Deputy, DeputyMandate, Event, Initiative, Legislature, Party, PartyRef, RollCallVote,
     VoteKind, VoteRecord,
 };
 use ptrack_backend::ingestion::Dataset;
@@ -27,12 +27,12 @@ pub fn prepared(dataset: Dataset, rows: ingest::DatasetRows) -> Prepared {
     }
 }
 
-pub fn legislature_row() -> Legislatura {
-    Legislatura { id: "XVII".into(), number: 17, start_date: "2025-06-03".parse().unwrap(), end_date: None }
+pub fn legislature_row() -> Legislature {
+    Legislature { id: "XVII".into(), number: 17, start_date: "2025-06-03".parse().unwrap(), end_date: None }
 }
 
-pub fn party_row() -> Partido {
-    Partido { id: "ps".into(), acronym: "PS".into(), name: "Partido Socialista".into() }
+pub fn party_row() -> Party {
+    Party { id: "ps".into(), acronym: "PS".into(), name: "Partido Socialista".into() }
 }
 
 pub fn reference() -> ingest::DatasetRows {
@@ -45,17 +45,17 @@ pub fn reference() -> ingest::DatasetRows {
 pub fn deputies() -> ingest::DatasetRows {
     ingest::DatasetRows::Deputies(ingest::DeputiesRows {
         deputies: vec![ingest::DeputyRow {
-            person: Deputado { id: "d-1".into(), name: "Maria Silva".into() },
+            person: Deputy { id: "d-1".into(), name: "Maria Silva".into() },
             source_url: Some(PAGE.into()),
             short_name: Some("Maria Almeida Silva".into()),
             short_name_source: Some("informacao_base".into()),
         }],
-        mandates: vec![DeputadoMandate {
-            deputado_id: "d-1".into(),
+        mandates: vec![DeputyMandate {
+            deputy_id: "d-1".into(),
             name: "Maria Silva".into(),
             party: Some(PartyRef { id: "ps".into(), acronym: "PS".into() }),
             constituency: Some("Lisboa".into()),
-            legislatura_id: "XVII".into(),
+            legislature_id: "XVII".into(),
         }],
         closure: ingest::ReferenceRows { legislatures: vec![legislature_row()], parties: vec![party_row()] },
     })
@@ -77,8 +77,8 @@ pub fn initiatives(with_ballot: bool) -> ingest::DatasetRows {
     };
     if with_ballot {
         rows.ballots.push(VoteRecord {
-            votacao_id: "190001".into(),
-            deputado_id: "d-1".into(),
+            roll_call_id: "190001".into(),
+            deputy_id: "d-1".into(),
             vote: VoteKind::Favorable,
             raw_vote: None,
             party_acronym: Some("PS".into()),
@@ -95,7 +95,7 @@ pub fn initiatives(with_ballot: bool) -> ingest::DatasetRows {
 pub fn initiatives_dangling() -> ingest::DatasetRows {
     let mut rows = initiatives(true);
     if let ingest::DatasetRows::Initiatives(data) = &mut rows {
-        data.ballots.get_mut(0).unwrap().deputado_id = "does-not-exist".into();
+        data.ballots.get_mut(0).unwrap().deputy_id = "does-not-exist".into();
     }
     rows
 }
@@ -107,7 +107,7 @@ pub fn initiatives_empty() -> ingest::DatasetRows {
 fn initiative() -> Initiative {
     Initiative {
         id: "900001".into(),
-        legislatura_id: "XVII".into(),
+        legislature_id: "XVII".into(),
         title: "Aprova medidas de proteção dos consumidores".into(),
         number: Some("12/XVII".into()),
         tipo: "Projeto de Lei".into(),
@@ -128,8 +128,8 @@ fn roll_call() -> ingest::RollCallRow {
     ingest::RollCallRow {
         vote: RollCallVote {
             id: "190001".into(),
-            iniciativa_id: "900001".into(),
-            legislatura_id: "XVII".into(),
+            initiative_id: "900001".into(),
+            legislature_id: "XVII".into(),
             vote_date: "2026-03-10".parse().unwrap(),
             title: Some("Votação na generalidade".into()),
             result: Some("Aprovado".into()),
@@ -167,8 +167,8 @@ pub fn initiatives_diverging() -> ingest::DatasetRows {
     second.vote.id = "190004".into();
     base.roll_calls.push(second);
     base.ballots.push(VoteRecord {
-        votacao_id: "190004".into(),
-        deputado_id: "d-1".into(),
+        roll_call_id: "190004".into(),
+        deputy_id: "d-1".into(),
         vote: VoteKind::Against,
         raw_vote: None,
         party_acronym: Some("PS".into()),

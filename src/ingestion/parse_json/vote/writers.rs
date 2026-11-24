@@ -82,8 +82,8 @@ fn row_of(
     RollCallRow {
         vote: RollCallVote {
             id: roll_call_id.to_string(),
-            iniciativa_id: ctx.initiative_id.to_string(),
-            legislatura_id: ctx.legislature_id.to_string(),
+            initiative_id: ctx.initiative_id.to_string(),
+            legislature_id: ctx.legislature_id.to_string(),
             vote_date,
             title: text(&vote.description),
             result: result.clone(),
@@ -175,12 +175,12 @@ fn blocks_of(
 /// so a cad-id ballot (no name lookup happened) never misstates a match.
 fn ballots_of(roll_call_id: &str, vote: &RawRollCall, rows: &mut InitiativeRows) {
     for ballot in &vote.ballots {
-        let (Some(deputado_id), Some(stated)) = (opaque(&ballot.registration_id), text(&ballot.vote))
+        let (Some(deputy_id), Some(stated)) = (opaque(&ballot.registration_id), text(&ballot.vote))
         else { continue };
         let (kind, raw) = VoteKind::from_raw(&stated);
         rows.ballots.push(VoteRecord {
-            votacao_id: roll_call_id.to_string(),
-            deputado_id,
+            roll_call_id: roll_call_id.to_string(),
+            deputy_id,
             vote: kind,
             raw_vote: raw,
             party_acronym: text(&ballot.acronym),

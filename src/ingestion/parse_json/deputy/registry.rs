@@ -10,7 +10,7 @@ use super::reference_rows::party_row;
 use super::{BioRegistry, RawBio, RawBioLegislature};
 use crate::db::ingest::{DeputiesRows, DeputyRow};
 use crate::domain::norm::norm;
-use crate::domain::{Deputado, DeputadoMandate, PartyRef};
+use crate::domain::{Deputy, DeputyMandate, PartyRef};
 use crate::ingestion::parse::Target;
 use crate::ingestion::parse_json::{opaque, text};
 
@@ -46,7 +46,7 @@ pub(super) fn add_registry_only(
     target: &Target,
 ) {
     let Some(registry) = registry else { return };
-    let known: BTreeSet<String> = rows.mandates.iter().map(|m| m.deputado_id.clone()).collect();
+    let known: BTreeSet<String> = rows.mandates.iter().map(|m| m.deputy_id.clone()).collect();
     for bio in registry {
         let (Some(id), Some(entry)) = (opaque(&bio.registration_id), entry(bio, target)) else { continue };
         if known.contains(&id) {
@@ -54,7 +54,7 @@ pub(super) fn add_registry_only(
         }
         let name = text(&bio.full_name).unwrap_or_else(|| id.clone());
         rows.deputies.push(DeputyRow {
-            person: Deputado { id: id.clone(), name: name.clone() },
+            person: Deputy { id: id.clone(), name: name.clone() },
             // RegistoBiografico states no per-person page URL and no
             // parliamentary name (measured: 0 `CadNomeParlamentar` keys),
             // so both stay NULL — never guessed, never derived (A4.1 1b).
@@ -67,12 +67,12 @@ pub(super) fn add_registry_only(
 }
 
 /// Mandate from a registry entry: circle and group exactly as published there.
-fn mandate(id: &str, name: &str, entry: &RawBioLegislature, target: &Target) -> DeputadoMandate {
-    DeputadoMandate {
-        deputado_id: id.to_string(),
+fn mandate(id: &str, name: &str, entry: &RawBioLegislature, target: &Target) -> DeputyMandate {
+    DeputyMandate {
+        deputy_id: id.to_string(),
         name: name.to_string(),
         party: party_row(text(&entry.acronym), None).map(|p| PartyRef { id: p.id, acronym: p.acronym }),
         constituency: text(&entry.constituency),
-        legislatura_id: target.legislature_id.clone(),
+        legislature_id: target.legislature_id.clone(),
     }
 }

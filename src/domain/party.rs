@@ -2,7 +2,7 @@
 
 /// Party, keyed by the lowercase acronym (schema rule: `id = lowercase acronym`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Partido {
+pub struct Party {
     /// Lowercase acronym, opaque passthrough id (AD-6).
     pub id: String,
     /// Uppercased acronym as published.

@@ -4,7 +4,7 @@ use chrono::NaiveDate;
 
 /// One legislature (e.g. XVII), identified by its opaque AR id (AD-6).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Legislatura {
+pub struct Legislature {
     /// Opaque AR id.
     pub id: String,
     /// Roman-number value as an integer per contract §5.1.

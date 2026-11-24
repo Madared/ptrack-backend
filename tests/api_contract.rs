@@ -77,7 +77,7 @@ async fn live_mounts_answer_503_fr3_when_ready_but_db_down() {
     // All t2 pre-created mounts are live (t3, t4): with a ready schema and
     // an unreachable DB every documented path answers the FR-3 503 — no
     // stub 404s remain, and 503 (not 404/500) proves the gate + DbError
-    // mapping hold on the iniciativa mounts too (t4 QA failure path).
+    // mapping hold on the initiative mounts too (t4 QA failure path).
     for path in ["/api/v1/legislaturas", "/api/v1/partidos", "/api/v1/deputados", "/api/v1/deputados/x", "/api/v1/deputados/x/votos", "/api/v1/iniciativas", "/api/v1/iniciativas/x", "/api/v1/iniciativas/x/votos"] {
         let (status, _, json) = send(AppState::test_state_ready(), Method::GET, path, vec![]).await;
         assert_eq!((status, code(&json)), (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"), "{path}");

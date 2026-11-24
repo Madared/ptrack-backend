@@ -17,7 +17,7 @@ pub struct RawFetch {
     /// Dataset name the payload belongs to (e.g. `"iniciativas"`).
     pub dataset: String,
     /// Legislature id when the payload is legislature-scoped.
-    pub legislatura_id: Option<String>,
+    pub legislature_id: Option<String>,
     /// Exact URL the payload came from (FR-7/FR-8).
     pub source_url: String,
     /// DB-generated fetch time (FR-8).
@@ -54,7 +54,7 @@ pub async fn store_raw_fetch(
 ) -> Result<Option<i64>, DbError> {
     let sha256 = content_sha256(payload);
     let row: Option<(i64,)> = sqlx::query_as(
-        "INSERT INTO raw_fetch (dataset, legislatura_id, source_url, sha256, media, payload)
+        "INSERT INTO raw_fetch (dataset, legislature_id, source_url, sha256, media, payload)
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (source_url, sha256) DO NOTHING
          RETURNING id",
@@ -77,9 +77,9 @@ pub async fn latest_raw_for(
     legislature_id: Option<&str>,
 ) -> Result<Option<RawFetch>, DbError> {
     let row = sqlx::query_as::<_, RawFetch>(
-        "SELECT id, dataset, legislatura_id, source_url, fetched_at, sha256, media, payload
+        "SELECT id, dataset, legislature_id, source_url, fetched_at, sha256, media, payload
          FROM raw_fetch
-         WHERE dataset = $1 AND ($2::text IS NULL OR legislatura_id = $2)
+         WHERE dataset = $1 AND ($2::text IS NULL OR legislature_id = $2)
          ORDER BY fetched_at DESC, id DESC
          LIMIT 1",
     )
@@ -98,7 +98,7 @@ pub async fn latest_raw_for_url(
     source_url: &str,
 ) -> Result<Option<RawFetch>, DbError> {
     let row = sqlx::query_as::<_, RawFetch>(
-        "SELECT id, dataset, legislatura_id, source_url, fetched_at, sha256, media, payload
+        "SELECT id, dataset, legislature_id, source_url, fetched_at, sha256, media, payload
          FROM raw_fetch
          WHERE dataset = $1 AND source_url = $2
          ORDER BY fetched_at DESC, id DESC
@@ -127,9 +127,9 @@ pub async fn fresh_raw_within(
 ) -> Result<Option<RawFetch>, DbError> {
     let cutoff = now - max_age;
     let row = sqlx::query_as::<_, RawFetch>(
-        "SELECT id, dataset, legislatura_id, source_url, fetched_at, sha256, media, payload
+        "SELECT id, dataset, legislature_id, source_url, fetched_at, sha256, media, payload
          FROM raw_fetch
-         WHERE dataset = $1 AND legislatura_id IS NOT DISTINCT FROM $2 AND fetched_at >= $3
+         WHERE dataset = $1 AND legislature_id IS NOT DISTINCT FROM $2 AND fetched_at >= $3
          ORDER BY fetched_at DESC, id DESC
          LIMIT 1",
     )

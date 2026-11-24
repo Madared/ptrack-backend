@@ -31,16 +31,16 @@ pub async fn begin(pool: &PgPool) -> Result<Tx<'static>, DbError> {
 }
 
 /// Live rows a dataset already serves, the input to the FR-14 zero-row wipe
-/// guard (`legislatura_id` is ignored by the two reference tables).
+/// guard (`legislature_id` is ignored by the two reference tables).
 pub async fn dataset_row_count<'e>(
     tx: impl sqlx::PgExecutor<'e>,
     dataset: &str,
     legislature_id: &str,
 ) -> Result<i64, DbError> {
-    const LEGISLATURES_SQL: &str = "SELECT count(*)::bigint AS n FROM legislatura";
-    const PARTIES_SQL: &str = "SELECT count(*)::bigint AS n FROM partido";
-    const DEPUTIES_SQL: &str = "SELECT count(*)::bigint AS n FROM mandato WHERE legislatura_id = $1";
-    const INITIATIVES_SQL: &str = "SELECT count(*)::bigint AS n FROM iniciativa WHERE legislatura_id = $1";
+    const LEGISLATURES_SQL: &str = "SELECT count(*)::bigint AS n FROM legislatures";
+    const PARTIES_SQL: &str = "SELECT count(*)::bigint AS n FROM parties";
+    const DEPUTIES_SQL: &str = "SELECT count(*)::bigint AS n FROM mandates WHERE legislature_id = $1";
+    const INITIATIVES_SQL: &str = "SELECT count(*)::bigint AS n FROM initiatives WHERE legislature_id = $1";
     let (sql, scoped) = match dataset {
         "legislaturas" => (LEGISLATURES_SQL, false),
         "partidos" => (PARTIES_SQL, false),
