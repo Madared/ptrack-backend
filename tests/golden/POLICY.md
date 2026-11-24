@@ -55,7 +55,7 @@ Anti-vacuity is preserved without a DB — these always run in every `cargo test
   manifest can never drift silently from the committed seed.
 - CI job `golden`: provisions `ptrack_golden` from the seed and asserts neither gated test
   reports the SKIP line (fail the job on "golden gate SKIPPED" in test output). Local
-  skips are allowed; CI skips are not.
+  skips are allowed; CI skips are not. *(not shipped — backlog; no CI infra in v0)*
 
 ## R4 — Redaction branch disposition
 

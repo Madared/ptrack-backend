@@ -170,6 +170,12 @@ From [`../docs/SPEC.md`](../docs/SPEC.md) (backend work package in
 `main` holds shippable work; feature work happens on **`feat/<slug>`** branches merged
 back with **`--no-ff`** (conventional commits, reviewed before merge).
 
+### Release checks
+
+Before tagging a release, run `cargo test --test golden_response` — the manual
+equivalent of the CI `golden` job; any `golden gate SKIPPED` line in its output
+blocks the release.
+
 ## Documentation
 
 | Document | Role |
