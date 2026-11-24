@@ -1,7 +1,7 @@
 //! t4 integration suite for contract §5.6–§5.8 (+ §5.9 catalogs) over
 //! `api::root_router`: hermetic validation/FR-3 half (unreachable DSN, green
 //! without PG, NFR-13) plus a `PTRACK_DB_TESTING=1`-gated live half on a
-//! scratch DB — A3 proof via fixture-inserted `voto` rows (never t5/t6 data).
+//! scratch DB — A3/A4 proof via fixture-inserted `voto` rows (never t5/t6 data).
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
@@ -76,8 +76,8 @@ const FIXTURE: &[&str] = &[
     "INSERT INTO iniciativa (id,legislatura_id,title,title_norm,number,number_norm,tipo,estado,last_event_date,source_url) VALUES ('i-1','l-17','Projeto de Lei n.º 12/XVII','projeto de lei n.º 12/xvii','12/XVII','12/xvii','Projeto de Lei','Em votação','2026-03-10','https://parlamento.pt/i-1'), ('i-2','l-17','Resolução sobre a Unanimidade','resolucao sobre a unanimidade',NULL,NULL,'Resolução',NULL,'2026-04-02',NULL), ('i-3','l-16','Lei de Autorização Legislativa','lei de autorizacao legislativa','88/XVI','88/xvi','Proposta de Lei','Promulgada','2024-01-20','https://parlamento.pt/i-3'), ('i-4','l-17','Criação da Zona Única de Leitura','criacao da zona unica de leitura',NULL,NULL,'Veto','Arquivada','2026-01-05',NULL), ('i-5','l-17','Moção sem Atividade','mocao sem atividade',NULL,NULL,'Moção',NULL,NULL,NULL), ('i-6','l-16','Resolução Anterior','resolucao anterior',NULL,NULL,'Resolução','Arquivada','2024-01-20',NULL)",
     "INSERT INTO author (iniciativa_id,position,name,party_acronym) VALUES ('i-1',0,'Ana Silva','PSD'), ('i-1',1,'Carlos Nunes',NULL), ('i-3',0,'Maria Antiga','PS')",
     "INSERT INTO iniciativa_event (id,iniciativa_id,event_date,tipo,descricao,ordinal) VALUES ('e-1','i-1','2026-01-15','Submissão na Mesa','Entregue na Mesa',0), ('e-2','i-1','2026-03-10','Votação plenária','Aprovado por unanimidade.',1), ('e-3','i-2',NULL,'Publicação',NULL,0), ('e-4','i-2','2026-04-02','Discussão na especialidade','Em apreciação',1)",
-    "INSERT INTO votacao (id,iniciativa_id,legislatura_id,vote_date) VALUES ('v-1','i-1','l-17','2026-03-10'), ('v-2','i-1','l-17','2026-03-05'), ('v-3','i-3','l-16','2024-01-20')",
-    "INSERT INTO voto (votacao_id,deputado_id,vote,raw_vote,party_acronym) VALUES ('v-1','1001','favorable',NULL,'PSD'), ('v-1','1002','against',NULL,'PS'), ('v-1','1003','other','«Abstencão»',NULL), ('v-1','1004','absent',NULL,'CDU'), ('v-2','1001','abstention',NULL,'PSD')",
+    "INSERT INTO votacao (id,iniciativa_id,legislatura_id,vote_date) VALUES ('v-1','i-1','l-17','2026-03-10'), ('v-2','i-1','l-17','2026-03-05'), ('v-3','i-3','l-16','2024-01-20'), ('v-4','i-4','l-17','2026-01-05'), ('v-5','i-6','l-16','2024-01-12'), ('v-6','i-6','l-16','2024-01-15')",
+    "INSERT INTO voto (votacao_id,deputado_id,vote,raw_vote,party_acronym,vote_source) VALUES ('v-1','1001','favorable',NULL,'PSD','roll_call'), ('v-1','1002','against',NULL,'PS','roll_call'), ('v-1','1003','other','«Abstencão»',NULL,'roll_call'), ('v-1','1004','absent',NULL,'CDU','roll_call'), ('v-2','1001','abstention',NULL,'PSD','roll_call'), ('v-4','1002','against',NULL,'PS','recorded_divergence'), ('v-4','1003','favorable',NULL,'PCP','recorded_divergence'), ('v-4','1004','abstention',NULL,'PSD','recorded_divergence'), ('v-5','1001','favorable',NULL,'PSD','roll_call'), ('v-5','1002','favorable',NULL,'PS','roll_call'), ('v-5','1003','against',NULL,'CDU','roll_call'), ('v-6','1002','abstention',NULL,'PS','recorded_divergence'), ('v-6','1004','against',NULL,'PSD','recorded_divergence')",
     "INSERT INTO ingestion_freshness VALUES ('iniciativas','l-17','2026-11-20T03:12:44Z','https://parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx',4), ('iniciativas','l-16','2025-01-01T00:00:00Z','https://parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx',2)",
 ];
 
@@ -142,20 +142,20 @@ async fn detail(state: &AppState) {    let (status, _, json) = send(state.clone(
     assert_eq!(key_join(&d), "authors,estado,events,id,last_event_date,legislatura_id,source_url,tipo,title,votes_summary");
     assert_eq!(strs(&d["events"], "tipo"), "Submissão na Mesa,Votação plenária", "date ASC");
     assert_eq!(key_join(&d["events"][0]), "date,descricao,tipo");
-    assert_eq!(d["votes_summary"], json!({"favorable":1,"against":1,"abstention":1,"absent":1,"other":1}), "AC6: equals the voto rows");
-    let (_, _, json) = send(state.clone(), "/api/v1/iniciativas/i-1").await;
-    assert!(json["meta"].get("pagination").is_none(), "no pagination on §5.7");
+    assert_eq!(d["votes_summary"], json!({"favorable":1,"against":1,"abstention":1,"absent":1,"other":1}), "AC6: equals the FR-6 grouping of the iniciativa's vote_source='roll_call' rows (A4 §6)");
+    let (_, _, json) = send(state.clone(), "/api/v1/iniciativas/i-1").await; assert!(json["meta"].get("pagination").is_none(), "no pagination on §5.7");
     let d2 = data(state, "/api/v1/iniciativas/i-2").await;
     assert_eq!((strs(&d2["events"], "tipo"), d2["events"][1]["date"].clone(), d2["events"][1]["descricao"].clone(), d2["votes_summary"].clone()), ("Discussão na especialidade,Publicação".to_owned(), Value::Null, Value::Null, Value::Null), "dated events first (ASC NULLS LAST default), null date/descricao serialized as null; votes_summary null (A3)");
     assert_eq!(data(state, "/api/v1/iniciativas/i-5").await["authors"], json!([]), "authors key present as []");
-    assert_eq!(data(state, "/api/v1/iniciativas/i-3").await["votes_summary"], Value::Null, "votacao without stated ballots → null, party tallies never expand (A3)");
-}
+    assert_eq!((data(state, "/api/v1/iniciativas/i-3").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-4").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-6").await["votes_summary"].clone()), (Value::Null, Value::Null, json!({"favorable":2,"against":1,"abstention":0,"absent":0,"other":0})), "A3: votacao without stated ballots → null; A4 §6/decision 13: divergence-only ballots also null (a 3-diverger partial must not read like a plenary tally), and a mixed iniciativa's tally is the FR-6 grouping of its vote_source='roll_call' rows only — member_count is never summed in");
+    for id in ["i-2", "i-3", "i-4"] { assert!(key_join(&data(state, &format!("/api/v1/iniciativas/{id}")).await).contains("votes_summary"), "§5.7 (t4b): a null summary is a present wire key, never an absent field ({id})"); } }
 
 /// AC4 + §5.8: name order, party nullable, other+raw_vote, 404/200[], pages.
 async fn votos(state: &AppState) {
     let (status, _, json) = send(state.clone(), "/api/v1/iniciativas/nope/votos").await;
     assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"));
     empty_list(state, "/api/v1/iniciativas/i-3/votos").await; // votacao, no ballots: 200 [] (A3)
+    assert_eq!((strs(&data(state, "/api/v1/iniciativas/i-4/votos").await, "vote"), strs(&data(state, "/api/v1/iniciativas/i-6/votos").await, "vote")), ("abstention,against,favorable".to_owned(), "against,favorable,abstention,favorable,against".to_owned()), "A4 §6: §5.8 still lists the recorded individuals — 3 divergers whose roll call publishes no summary, and a mixed roll call lists every stated ballot (only the tally is gated)");
     let v = data(state, "/api/v1/iniciativas/i-1/votos").await;
     assert_eq!(key_join(&v[0]), "deputado_id,deputado_name,party_acronym,raw_vote,vote,vote_date");
     assert_eq!(strs(&v, "deputado_name"), "Ana Duarte,Ana Silva,Ana Silva,Beatriz Costa,Carlos Nunes", "name ASC, vote_date DESC tie-break");
@@ -191,7 +191,7 @@ async fn live_state() -> Option<AppState> {
     sqlx::query("CREATE DATABASE ptrack_t4_test").execute(&admin).await.expect("create");
     admin.close().await;
     let pool = sqlx::PgPool::connect("postgres://localhost/ptrack_t4_test").await.expect("scratch");
-    ptrack_backend::db::run_migrations(&pool).await.expect("migrations");
+    ptrack_backend::db::run_migrations(&pool).await.expect("migrations"); // 0051 (t5) provides voto.vote_source
     for sql in FIXTURE { sqlx::query(sql).execute(&pool).await.expect("fixture"); }
     let state = AppState { pool, schema: SchemaState::new() };
     state.schema.set_ready();

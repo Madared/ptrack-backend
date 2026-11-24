@@ -105,7 +105,7 @@ Counts for the current legislature, taken from `ingestion_freshness.row_count_de
 |---|---|---|
 | `GET /api/v1/iniciativas/{id}/votos` | `200 []` where the AR printed nobody; real named rows where the `detalhe` names divergers (e.g. iniciativa `315160`, two roll calls both printing Rui Rocha — one row per roll call, correct) | the recorded deputy-level data is served |
 | `GET /api/v1/deputados/{id}/votos` | real rows in the deputy's history for recorded divergers | same |
-| `GET /api/v1/iniciativas/{id}` → `votes_summary` | t4b pending: t4 currently summarises partial ballots — A4.1 ruling 6 requires `null` unless complete `roll_call` ballots exist (measured: none for XVII), so the correct XVII answer is `null` for every initiative | a tally from 3 names reads like a plenary result |
+| `GET /api/v1/iniciativas/{id}` → `votes_summary` | `null` for every XVII initiative: the §5.7 tally is computed only over `vote_source='roll_call'` ballots (A4 §6, enforced by t4b), and the measured count of those is 0 — outcome stays visible through `estado`/`events`, the printed individuals through §5.8 | a tally from 3 names reads like a plenary result |
 | `votacao` | populated (2 337 rows for XVII) | roll calls are stated |
 | `party_block_votes` | populated (19 953 rows; 123 with `member_count`) | group tallies are stated verbatim |
 | `voto` | 142 rows, all `vote_source='recorded_divergence'`, all with `provenance` and `name_key` | only printed individuals (A4/A4.1) |

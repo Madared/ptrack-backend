@@ -2,6 +2,9 @@
 //! t4 appends `by_iniciativa` here per the item spec). A3: `voto` rows
 //! exist only where an AR payload stated a deputy-level ballot, so an
 //! empty result for a known deputy is the conformant interim answer.
+//! A4 §6 (t4b): §5.8 lists every stated ballot, recorded divergers
+//! included; the §5.7 tally is computed over `vote_source = 'roll_call'`
+//! ballots only, so a divergence-only roll call publishes no summary.
 
 use chrono::NaiveDate;
 use sqlx::PgPool;
@@ -83,9 +86,11 @@ pub struct IniciativaVoteRow {
 }
 
 /// VotesSummary is the §5.7 roll-call tally: ballot counts keyed by the
-/// FR-6 vocabulary, computed exclusively from `voto` rows (A3/NFR-3:
-/// party tallies in `votacao_partido` are never expanded into ballots,
-/// and the api layer never names that table).
+/// FR-6 vocabulary, computed exclusively from the `voto` rows of complete
+/// nominal roll calls (A3/NFR-3, A4 §6). Party tallies in
+/// `votacao_partido` are never expanded into ballots and their
+/// `member_count` is never summed in here, and the api layer never names
+/// that table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VotesSummary {
     /// Count of `favorable` ballots.
@@ -100,7 +105,9 @@ pub struct VotesSummary {
     pub other: i64,
 }
 
-/// §5.8: every ballot across all `votacao` rows of one iniciativa.
+/// §5.8: every ballot across all `votacao` rows of one iniciativa,
+/// recorded divergers included (A4 §6 keeps the officially published
+/// individuals on the wire; only the §5.7 tally is roll-call-gated).
 /// Contract order `deputado_name ASC`; `vote_date DESC, votacao_id` keep
 /// multi-vote iniciativas deterministic across pages (decision 2).
 const BY_INICIATIVA_SQL: &str = "SELECT d.id AS deputado_id, d.name AS deputado_name,
@@ -116,13 +123,20 @@ const BY_INICIATIVA_COUNT_SQL: &str = "SELECT count(*)::bigint
  FROM voto vo JOIN votacao v ON v.id = vo.votacao_id WHERE v.iniciativa_id = $1";
 
 /// One ballot scan; one count per vocabulary key (the t1 CHECK
-/// guarantees the five keys cover every stored `vote` value).
+/// guarantees the five keys cover every stored `vote` value). A4 §6 /
+/// decision 13: the `vote_source` predicate keeps the tally over the
+/// ballots of a **complete** nominal roll call only. Recorded divergers
+/// are real ballots (A4 §1) but three named dissenters summed together
+/// read like a plenary result, so they are listed (§5.8) and never
+/// summarised (§5.7). `vote_source` stays a filter, never a wire field
+/// (FR-10, AD-3): the schema is backend-internal.
 const SUMMARY_SQL: &str = "SELECT count(*) FILTER (WHERE vote = 'favorable')::bigint,
  count(*) FILTER (WHERE vote = 'against')::bigint,
  count(*) FILTER (WHERE vote = 'abstention')::bigint,
  count(*) FILTER (WHERE vote = 'absent')::bigint,
  count(*) FILTER (WHERE vote = 'other')::bigint, count(*)::bigint
- FROM voto vo JOIN votacao v ON v.id = vo.votacao_id WHERE v.iniciativa_id = $1";
+ FROM voto vo JOIN votacao v ON v.id = vo.votacao_id
+ WHERE v.iniciativa_id = $1 AND vo.vote_source = 'roll_call'";
 
 /// By_iniciativa returns the §5.8 page plus the total for
 /// `meta.pagination`; empty-but-200 is the conformant A3 interim answer
@@ -146,17 +160,23 @@ pub async fn by_iniciativa(
     Ok((rows, total))
 }
 
-/// Votes_summary is the §5.7 tally: `None` when the iniciativa has no
-/// roll-call ballots — the contract marks the field optional and t4
-/// serializes `null`, never a zeroed object the record does not state
-/// (A3: a `votacao` carrying only party-level data yields no tally).
+/// Votes_summary is the §5.7 tally, published only for a complete roll
+/// call (A4 §6, decision 13): `None` — serialized `null`, never a zeroed
+/// object the record does not state — when the iniciativa has no
+/// `vote_source = 'roll_call'` ballots. That covers both refusals: a
+/// `votacao` carrying only party-level block votes (A3) and one carrying
+/// only recorded divergers (A4 §6), while a iniciativa with both yields
+/// the FR-6 grouping of its roll-call rows alone. A `null` here is a
+/// completeness statement about the official record, not "no one voted":
+/// the individuals stay visible through §5.8 and the outcome through
+/// `estado`/`events`.
 pub async fn votes_summary(pool: &PgPool, iniciativa_id: &str) -> Result<Option<VotesSummary>, DbError> {
-    let (favorable, against, abstention, absent, other, ballots) =
+    let (favorable, against, abstention, absent, other, roll_call_ballots) =
         sqlx::query_as::<_, (i64, i64, i64, i64, i64, i64)>(SUMMARY_SQL)
             .bind(iniciativa_id)
             .fetch_one(pool)
             .await?;
-    if ballots == 0 {
+    if roll_call_ballots == 0 {
         return Ok(None);
     }
     Ok(Some(VotesSummary { favorable, against, abstention, absent, other }))
