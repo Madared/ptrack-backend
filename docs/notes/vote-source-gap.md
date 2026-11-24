@@ -6,7 +6,7 @@ NFR-3/NFR-11, API_CONTRACT §4/§5.5/§5.7/§5.8.
 
 This file is the record of *which carrier holds which vote granularity*. A backfill batch is not
 "complete" until its row here is filled (A3 step 3), and `ingestion_freshness.row_count_detail`
-(AMENDMENTS A4 §5 / A4.1 §3 — `voto_roll_call`, `voto_recorded_divergence`, `divergence_skipped`,
+(AMENDMENTS A4 §5 / A4.1 §3 — `ballot_roll_call`, `ballot_recorded_divergence`, `divergence_skipped`,
 `resolved_by`, `skip_reasons`) is the machine-readable signal.
 
 ## Summary of the finding
@@ -44,7 +44,7 @@ Counts are the AR's own numbers as fetched on that date; the fetched bodies are 
 | name + parenthetical acronym (`Rui Rocha (IL)`) | 142 items over 35 roll calls | `voto` `vote_source='recorded_divergence'`, `name_key='parliamentary_name'` |
 | chair/presiding/"presente" label lines | 0 | `non_person_label` (fixture-tested) |
 | bare-number lines (`A Favor: 212`) | 0 | dropped noise-free (A4 §2) |
-| `DetalheVotacao` (full nominal list) | **measured 0 of 2 337 roll calls** — A4's "~7 of 2166" premise did not reproduce; largest printed list is 13 names (one party's diverger block, not a roll call) | generic path kept for t6 (fixture-tested, inert); `voto_roll_call` is 0 for XVII |
+| `DetalheVotacao` (full nominal list) | **measured 0 of 2 337 roll calls** — A4's "~7 of 2166" premise did not reproduce; largest printed list is 13 names (one party's diverger block, not a roll call) | generic path kept for t6 (fixture-tested, inert); `ballot_roll_call` is 0 for XVII |
 
 ### A4.1 resolution over the live payload (run 2026-11-23T23:37Z)
 
@@ -94,10 +94,10 @@ narrative and out of v0 scope; session PDFs are party-level); it is tracked as b
 Counts for the current legislature, taken from `ingestion_freshness.row_count_detail` (dataset
 `iniciativas`, legislature `XVII`, run 2026-11-23T23:37Z), never hand-written:
 
-> votacao 2 337, roll-call ballots 0, recorded divergences 142 (resolved_by: full_name 0,
-> parliamentary_name 142), divergences skipped 0 (reasons: none), source:
+> roll_call 2 337, ballot_roll_call 0, ballot_recorded_divergence 142 (resolved_by: full_name 0,
+> parliamentary_name 142), divergence_skipped 0 (skip_reasons: none), source:
 > `…/webutils/docs/doc.txt?path=…&fich=IniciativasXVII_json.txt` / `votacao.publication`
-> (137 non-NULL gazette references).
+> (137 non-NULL gazette references). The key names are the A4 §5 English set (A5 D2).
 
 ## Consequences for v0 (all contract-conformant, no fake data)
 
@@ -142,7 +142,7 @@ Counts for the current legislature, taken from `ingestion_freshness.row_count_de
 2. **Per-deputy page URLs.** `deputado.source_url` is `NULL` for the current legislature: neither
    `InformacaoBase` nor `RegistoBiografico` publishes a per-person URL, and constructing
    `Biografia.aspx?BID=<cadid>` offline is forbidden (FR-7); the dataset page is stored instead.
-3. **`legislatura.id` is the roman sigla** (`XVII`) — the only identifier present in every file
+3. **`legislatura.id` is the roman label** (`XVII`) — the only identifier present in every file
    family. `DataInicioleg` is the legislature start; `DataFimleg` is a **session** boundary and is
    NOT written as `legislatura.end_date`.
 4. **Diverger identity (A4.1 — CLOSED with measurements).** Printed names are parliamentary short

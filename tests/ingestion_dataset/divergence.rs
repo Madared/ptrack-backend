@@ -35,8 +35,8 @@ async fn divergence_and_roll_call_rows_keep_their_carrier_shape() {
 async fn row_count_detail_is_written_and_identical_on_rerun() {
     let Some(pool) = helpers::diverging_pool("detail").await else { return };
     let detail = helpers::iniciativas_detail(&pool).await;
-    assert_eq!(detail["voto_roll_call"], 1, "one stated full-nominal ballot");
-    assert_eq!(detail["voto_recorded_divergence"], 1, "one named diverger");
+    assert_eq!(detail["ballot_roll_call"], 1, "one stated full-nominal ballot");
+    assert_eq!(detail["ballot_recorded_divergence"], 1, "one named diverger");
     assert!(detail["skip_reasons"].is_object());
     rows::prepared(Dataset::Initiatives, rows::initiatives_diverging()).replace(&pool, false).await.unwrap();
     assert_eq!(detail, helpers::iniciativas_detail(&pool).await, "identical re-run, identical detail (AC6)");

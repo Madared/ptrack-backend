@@ -12,14 +12,16 @@ use crate::domain::{BallotSource, NameKey};
 /// The A4 §5 granularity object for `ingestion_freshness.row_count_detail`,
 /// written in the same transaction as the rows. `row_count` keeps its
 /// primary-entity meaning (t6 and `/meta` depend on it); this object names
-/// every table the replace touched. The key set is the amendment's.
+/// every table the replace touched. The key set is the amendment's, in the
+/// A4 §5 English vocabulary (A5 D2: jsonb keys are our own identifiers, not
+/// AR data values, so they are never Portuguese).
 pub fn row_count_detail(rows: &DatasetRows) -> serde_json::Value {
     match rows {
-        DatasetRows::Reference(r) if !r.parties.is_empty() => json!({ "partido": r.parties.len() }),
-        DatasetRows::Reference(r) => json!({ "legislatura": r.legislatures.len() }),
+        DatasetRows::Reference(r) if !r.parties.is_empty() => json!({ "party": r.parties.len() }),
+        DatasetRows::Reference(r) => json!({ "legislature": r.legislatures.len() }),
         DatasetRows::Deputies(d) => json!({
-            "deputado": d.deputies.len(),
-            "mandato": d.mandates.len(),
+            "deputy": d.deputies.len(),
+            "mandate": d.mandates.len(),
         }),
         DatasetRows::Initiatives(i) => initiative_detail(i),
     }
@@ -43,12 +45,12 @@ fn initiative_detail(i: &crate::db::ingest::InitiativeRows) -> serde_json::Value
         .collect();
     let by = |key: NameKey| divergent.iter().filter(|b| b.name_key == key).count();
     json!({
-        "iniciativa": i.initiatives.len(),
-        "iniciativa_event": i.event_count(),
-        "votacao": i.roll_calls.len(),
-        "votacao_partido": i.party_votes.len(),
-        "voto_roll_call": roll,
-        "voto_recorded_divergence": divergent.len(),
+        "initiative": i.initiatives.len(),
+        "initiative_event": i.event_count(),
+        "roll_call": i.roll_calls.len(),
+        "party_block_vote": i.party_votes.len(),
+        "ballot_roll_call": roll,
+        "ballot_recorded_divergence": divergent.len(),
         "divergence_skipped": i.telemetry.skipped(),
         "resolved_by": {
             "full_name": by(NameKey::Full),
