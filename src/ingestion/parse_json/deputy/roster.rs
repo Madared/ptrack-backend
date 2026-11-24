@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use super::reference_rows::party_row;
 use super::registry::{add_registry_only, same_acronym, seated_ids};
-use super::{BioRegistry, InformacaoBase, RawAffiliation, RawDeputy};
+use super::{BaseInformation, BioRegistry, RawAffiliation, RawDeputy};
 use crate::db::ingest::{DeputiesRows, DeputyRow, ReferenceRows};
 use crate::domain::norm::norm;
 use crate::domain::{Deputy, DeputyMandate, Party, PartyRef};
@@ -24,7 +24,7 @@ const SEATED: &str = "efetivo";
 
 /// Deputy person rows, mandates, and the reference closure their FKs need.
 pub(super) fn rows(
-    base: &InformacaoBase,
+    base: &BaseInformation,
     registry: Option<&BioRegistry>,
     target: &Target,
 ) -> (DeputiesRows, Vec<String>) {

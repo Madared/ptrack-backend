@@ -86,7 +86,7 @@ impl Source {
     pub fn as_str(&self) -> &'static str {
         match self {
             Source::Initiatives => "iniciativas",
-            Source::GroupInfo => "informacao_base",
+            Source::GroupInfo => "base_information",
             Source::BioRegistry => "registo_biografico",
         }
     }

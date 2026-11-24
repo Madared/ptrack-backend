@@ -10,7 +10,7 @@ use ptrack_backend::ingestion::parse::Payload;
 use super::fixtures::{PAGE, parsed, payload};
 
 #[test]
-fn reference_rows_come_from_informacao_base() {
+fn reference_rows_come_from_base_information() {
     let base = vec![payload(Source::GroupInfo, "informacao_base_xvii.json.txt")];
     let (rows, _) = parsed(Dataset::Legislatures, &base);
     let DatasetRows::Reference(legislatures) = rows else { panic!("wrong shape") };
