@@ -21,7 +21,6 @@ use crate::ingestion::discovery::{self, Located};
 use crate::ingestion::parse::{self, Payload, Target};
 use crate::ingestion::{Dataset, IngestError, LegislatureSelector};
 
-
 /// What one dataset replace produced (the CLI prints this).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {

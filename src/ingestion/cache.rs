@@ -77,10 +77,10 @@ impl Cache {
         if force {
             return Ok(());
         }
+        // Interval validated first: a configuration fault fails the run before
+        // any DB read or HTTP, never silently opening the gate (NFR-9).
+        let min = self.interval()?;
         let last = crate::db::freshness::last_success_at(&self.pool, dataset).await?;
-        let Ok(min) = Span::from_std(self.cfg.min_interval) else {
-            return Ok(());
-        };
         if crate::db::freshness::interval_blocks(last, Utc::now(), min) {
             let at = last.unwrap_or_else(Utc::now);
             return Err(IngestError::Fetch(format!(
@@ -90,6 +90,15 @@ impl Cache {
             )));
         }
         Ok(())
+    }
+
+    /// The configured NFR-9 interval as a chrono span. A value too large for
+    /// the span type is a configuration fault and fails the run: silently
+    /// dropping the interval would open the gate and let one run hammer the
+    /// portal (NFR-9), which is exactly what the gate exists to prevent.
+    fn interval(&self) -> Result<Span, IngestError> {
+        Span::from_std(self.cfg.min_interval)
+            .map_err(|e| IngestError::Config(format!("PTRACK_INGEST_MIN_INTERVAL_HOURS is out of range: {e}")))
     }
 
     /// Memo, then fresh raw cache, then HTTP plus the audit store.
@@ -128,9 +137,7 @@ impl Cache {
     /// (family, legislature) pair the row was stored under — that is what
     /// keeps a second run off the network (NFR-9).
     async fn cached(&self, dataset: &str, legislature_id: Option<&str>) -> Result<Option<Body>, IngestError> {
-        let Ok(window) = Span::from_std(self.cfg.min_interval) else {
-            return Ok(None);
-        };
+        let window = self.interval()?;
         let row = raw_cache::fresh_raw_within(&self.pool, dataset, legislature_id, window, Utc::now()).await?;
         Ok(row.map(|r| Body {
             url: r.source_url,
@@ -151,6 +158,7 @@ fn leaf(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn listing_labels_cannot_collide_with_export_labels() {
@@ -164,5 +172,23 @@ mod tests {
             leaf("https://x.invalid/Cidadania/Paginas/DAIniciativas.aspx?t=AA&Path=BB"),
             "DAIniciativas.aspx"
         );
+    }
+
+    /// The NFR-9 gate must fail loud on an unrepresentable interval, never
+    /// answer Ok: a silent pass would let one run hammer the portal.
+    #[tokio::test]
+    async fn an_unrepresentable_interval_refuses_the_run() {
+        let cfg = Config {
+            min_interval: Duration::from_secs(u64::MAX),
+            ..Config::default()
+        };
+        // Lazy pool: nothing connects, the interval fault must come first.
+        let pool = sqlx::PgPool::connect_lazy("postgres://127.0.0.1:1/none").expect("lazy pool");
+        let cache = Cache::new(cfg, &pool).expect("client");
+        let err = cache
+            .check_interval("iniciativas", false)
+            .await
+            .expect_err("an unrepresentable interval is an error, not a pass");
+        assert!(matches!(err, IngestError::Config(_)), "{err}");
     }
 }

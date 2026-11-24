@@ -17,10 +17,8 @@ pub(super) enum Item {
     Person { label: String, printed: String, name: String, acronym: String },
 }
 
-/// Split the tag-stripped `detalhe` into classified items. The two skip
-/// classes keep their reason distinct for telemetry (A4 §1): items printed
-/// on a line with no `label:` prefix are `no_label_context`, items on a
-/// labelled line that match no published shape are `malformed_item`.
+/// The classification output of one `detalhe`: every item that matched a
+/// published shape, plus the two skip classes counted separately (A4 §1).
 #[derive(Debug, Default)]
 pub(super) struct Classified {
     pub(super) items: Vec<Item>,
@@ -28,6 +26,10 @@ pub(super) struct Classified {
     pub(super) malformed: Vec<String>,
 }
 
+/// Split the tag-stripped `detalhe` into classified items. The two skip
+/// classes keep their reason distinct for telemetry (A4 §1): items printed
+/// on a line with no `label:` prefix are `no_label_context`, items on a
+/// labelled line that match no published shape are `malformed_item`.
 pub(super) fn classify(detail: &Option<String>) -> Classified {
     let mut out = Classified::default();
     let Some(raw) = detail else { return out };
@@ -140,5 +142,3 @@ pub(super) fn strip_tags(value: &str) -> String {
     }
     out
 }
-
-

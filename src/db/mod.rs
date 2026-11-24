@@ -22,6 +22,10 @@ pub enum DbError {
     Sqlx(sqlx::Error),
     /// Migration runner failure.
     Migration(sqlx::migrate::MigrateError),
+    /// A dataset label with no writer: a caller bug, never a silent no-op
+    /// (the wipe guard and every replace would otherwise count some other
+    /// table).
+    UnknownDataset(String),
 }
 
 impl From<sqlx::Error> for DbError {
@@ -41,6 +45,7 @@ impl std::fmt::Display for DbError {
         match self {
             DbError::Sqlx(e) => write!(f, "database error: {e}"),
             DbError::Migration(e) => write!(f, "migration error: {e}"),
+            DbError::UnknownDataset(name) => write!(f, "unknown dataset: {name}"),
         }
     }
 }
@@ -50,6 +55,7 @@ impl std::error::Error for DbError {
         match self {
             DbError::Sqlx(e) => Some(e),
             DbError::Migration(e) => Some(e),
+            DbError::UnknownDataset(_) => None,
         }
     }
 }

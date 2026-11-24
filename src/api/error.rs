@@ -84,11 +84,12 @@ impl IntoResponse for ApiError {
 impl From<DbError> for ApiError {
     /// Pool-acquire/connect/IO failures degrade to 503 (FR-3, NFR-10);
     /// anything else is 500 — the driver string never reaches the body (§3).
+    /// `UnknownDataset` is a caller bug (500): the dataset set is fixed by the
+    /// contract, so a request could never have caused it.
     fn from(err: DbError) -> Self {
         match err {
             DbError::Sqlx(ref e) if is_connectivity(e) => Self::Unavailable,
-            DbError::Sqlx(_) => Self::Internal,
-            DbError::Migration(_) => Self::Internal,
+            DbError::Sqlx(_) | DbError::Migration(_) | DbError::UnknownDataset(_) => Self::Internal,
         }
     }
 }
@@ -177,5 +178,14 @@ mod tests {
         let leaky = DbError::Sqlx(sqlx::Error::Decode("relation does not exist".into()));
         let mapped = ApiError::from(leaky);
         assert!(matches!(mapped, ApiError::Internal), "500, driver text unexposed");
+        let misguard = ApiError::from(DbError::UnknownDataset("votos".into()));
+        assert!(matches!(misguard, ApiError::Internal), "a caller bug is a 500, never a 404");
+    }
+
+    #[test]
+    fn unknown_dataset_error_names_the_dataset_without_a_driver_string() {
+        let text = DbError::UnknownDataset("ballots".to_string()).to_string();
+        assert_eq!(text, "unknown dataset: ballots");
+        assert!(!text.contains("sqlx"), "{text}");
     }
 }

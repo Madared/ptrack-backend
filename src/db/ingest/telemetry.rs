@@ -2,7 +2,6 @@
 //! extractor could not publish is counted here under a fixed reason code,
 //! with one example fragment kept for the CLI run summary (AC11).
 
-
 use std::collections::BTreeMap;
 /// Skip-and-log telemetry for one recorded-divergence extraction (A4 §1):
 /// every skipped item is counted under a fixed reason code, with one example
@@ -78,4 +77,3 @@ impl SkipTelemetry {
             .collect()
     }
 }
-
