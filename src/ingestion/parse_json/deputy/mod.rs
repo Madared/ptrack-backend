@@ -17,10 +17,10 @@ use crate::ingestion::IngestError;
 use crate::ingestion::Source;
 use crate::ingestion::parse::{Payload, Target};
 
-/// Root of `InformacaoBase<Leg>_json.txt`: an object, not a bare array.
+/// BaseInformation: root of `InformacaoBase<Leg>_json.txt`, an object, not a bare array.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
-pub struct InformacaoBase {
+pub struct BaseInformation {
     /// The legislature this file documents.
     #[serde(rename = "DetalheLegislatura")]
     pub legislature_detail: Option<RawLegislature>,
@@ -142,13 +142,13 @@ pub struct RawBioLegislature {
 
 /// `legislatures` + `parties` rows from the InformacaoBase payload.
 pub fn reference(payloads: &[Payload], target: &Target) -> Result<(ReferenceRows, Vec<String>), IngestError> {
-    let base = informacao_base(payloads)?;
+    let base = base_information(payloads)?;
     Ok(reference_rows::rows(&base, target))
 }
 
 /// `deputies` + `mandates` rows, cross-checked against the biographic registry.
 pub fn deputies(payloads: &[Payload], target: &Target) -> Result<(DeputiesRows, Vec<String>), IngestError> {
-    let base = informacao_base(payloads)?;
+    let base = base_information(payloads)?;
     let registry: Option<BioRegistry> = match body_of(payloads, Source::BioRegistry) {
         Some(payload) => Some(root(&payload.text)?),
         None => None,
@@ -157,7 +157,7 @@ pub fn deputies(payloads: &[Payload], target: &Target) -> Result<(DeputiesRows, 
 }
 
 /// Decode the one family both entry points need.
-fn informacao_base(payloads: &[Payload]) -> Result<InformacaoBase, IngestError> {
+fn base_information(payloads: &[Payload]) -> Result<BaseInformation, IngestError> {
     let payload = body_of(payloads, Source::GroupInfo).ok_or_else(|| {
         IngestError::Parse("no InformacaoBase payload was fetched for this dataset".into())
     })?;

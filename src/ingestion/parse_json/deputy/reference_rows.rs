@@ -8,7 +8,7 @@ use crate::domain::{Legislature, Party};
 use crate::ingestion::parse::roman_to_number;
 use crate::ingestion::parse_json::{Maybe, date, note, text};
 
-use super::{InformacaoBase, RawLegislature};
+use super::{BaseInformation, RawLegislature};
 use crate::ingestion::parse::Target;
 
 /// Reference rows: the legislature the file documents plus its group list.
@@ -18,7 +18,7 @@ use crate::ingestion::parse::Target;
 /// `LegDes`, portal folder title), so mandates and initiatives join it as an
 /// opaque passthrough (AD-6) — no lookup table, no reformatting, and the
 /// `legislatures.number` int the contract requires comes from the same value.
-pub(super) fn rows(base: &InformacaoBase, target: &Target) -> (ReferenceRows, Vec<String>) {
+pub(super) fn rows(base: &BaseInformation, target: &Target) -> (ReferenceRows, Vec<String>) {
     let mut warnings = Vec::new();
     let legislatures = match base
         .legislature_detail
