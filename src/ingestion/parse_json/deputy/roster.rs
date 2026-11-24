@@ -93,7 +93,7 @@ fn pair(
     let name = named(deputy, skipped)?;
     let short = parliamentary_name(deputy, &name);
     Some((
-        person_row(id.clone(), name.clone(), short),
+        person_row(id.clone(), name.clone(), target.legislature_id.clone(), short),
         DeputyMandate {
             deputy_id: id,
             name,
@@ -104,14 +104,17 @@ fn pair(
     ))
 }
 
-/// The person row of one seated deputy. No current-family payload publishes
-/// a per-deputy page URL, so the row is stored without one instead of a
-/// guessed address (A3). Per A4.1 ruling 1b the published short name is
-/// stored ONLY when `parliamentary_name` kept it (stated and genuinely
-/// different); it is internal identity data, never served (FR-10, AD-3).
-fn person_row(id: String, name: String, short: Option<String>) -> DeputyRow {
+/// The person row of one seated deputy, keyed to the roster that states it
+/// (A6 ruling 1.1: the parliamentary name belongs to the mandate, not the
+/// person). No current-family payload publishes a per-deputy page URL, so the
+/// row is stored without one instead of a guessed address (A3). Per A4.1
+/// ruling 1b the published short name is stored ONLY when
+/// `parliamentary_name` kept it (stated and genuinely different); it is
+/// internal identity data, never served (FR-10, AD-3).
+fn person_row(id: String, name: String, legislature_id: String, short: Option<String>) -> DeputyRow {
     DeputyRow {
         person: Deputy { id, name },
+        legislature_id,
         source_url: None,
         short_name: short.clone(),
         short_name_source: short.map(|_| "informacao_base".to_string()),

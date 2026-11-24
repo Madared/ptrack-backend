@@ -60,14 +60,19 @@ pub async fn upsert_freshness<'e>(
 /// The A4/A4.1 identity source: both published spellings of every name of
 /// one mandate-bearing deputy with its group acronym, from ONE query
 /// (NFR-8: the divergence parser never hits the database per name).
-/// `deputies ⋈ mandates ⋈ parties` (0060 names — this module's own query is
-/// post-sweep English; the rename itself landed here, so nothing is pending).
+/// `deputies ⋈ mandates ⋈ parties` plus the A6 per-legislature name row
+/// (migration 0061), joined on the SAME mandate legislature the row is keyed
+/// to — so each era's index carries its own spelling and a backfill can
+/// never lend (or take) one. Still exactly one query, still no `api/` use
+/// (FR-10, AD-3).
 pub async fn deputy_index_rows(pool: &PgPool) -> Result<Vec<crate::db::ingest::DeputyIndexRow>, DbError> {
     let rows = sqlx::query_as::<_, crate::db::ingest::DeputyIndexRow>(
-        "SELECT m.legislature_id AS legislature_id, d.name_norm, d.short_name_norm, p.acronym,
+        "SELECT m.legislature_id AS legislature_id, d.name_norm, n.short_name_norm, p.acronym,
                 d.id AS deputy_id
          FROM deputies d
          JOIN mandates m ON m.deputy_id = d.id
+         LEFT JOIN deputy_parliamentary_names n
+                ON n.deputy_id = d.id AND n.legislature_id = m.legislature_id
          LEFT JOIN parties p ON p.id = m.party_id
          ORDER BY d.id",
     )

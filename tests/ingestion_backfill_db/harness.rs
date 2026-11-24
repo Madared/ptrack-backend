@@ -25,6 +25,7 @@ const TABLES: &[&str] = &[
     "legislatures",
     "parties",
     "deputies",
+    "deputy_parliamentary_names",
     "mandates",
     "initiatives",
     "author",
