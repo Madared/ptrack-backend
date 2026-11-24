@@ -157,7 +157,7 @@ async fn list(
         &state.pool, &query.filter, query.page.limit(), query.page.offset())
         .await?;
     let attribution = Attribution::current(&state.pool).await?;
-    let data = json_of(rows.into_iter().map(DeputyDto::from).collect::<Vec<_>>())?;
+    let data = envelope::json_of(rows.into_iter().map(DeputyDto::from).collect::<Vec<_>>())?;
     Ok(envelope::ok_page(data, attribution, query.page.meta(total)))
 }
 
@@ -169,7 +169,7 @@ async fn detail(
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let row = db::read::deputies::detail(&state.pool, &id.0).await?.ok_or(ApiError::NotFound)?;
     let attribution = Attribution::current(&state.pool).await?;
-    Ok(envelope::ok(json_of(DetailDto::from(row))?, attribution))
+    Ok(envelope::ok(envelope::json_of(DetailDto::from(row))?, attribution))
 }
 
 /// Votes serves §5.5: ballots across all mandates, `vote_date DESC`.
@@ -184,14 +184,8 @@ async fn votes(
     }
     let (rows, total) = db::read::votes::by_deputy(&state.pool, &id.0, page.limit(), page.offset()).await?;
     let attribution = Attribution::current(&state.pool).await?;
-    let data = json_of(rows.into_iter().map(VoteDto::from).collect::<Vec<_>>())?;
+    let data = envelope::json_of(rows.into_iter().map(VoteDto::from).collect::<Vec<_>>())?;
     Ok(envelope::ok_page(data, attribution, page.meta(total)))
-}
-
-/// Json_of maps a serialization fault to the FR-3 500 (guard: no `unwrap`
-/// on the request path).
-fn json_of<T: Serialize>(value: T) -> Result<Value, ApiError> {
-    serde_json::to_value(value).map_err(|_| ApiError::Internal)
 }
 
 /// Router declares the deputy mount (`/api/v1`-relative, GET-only: other
