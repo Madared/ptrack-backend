@@ -2,13 +2,12 @@
 //! inside one transaction per dataset. Plain structs over `domain/` types,
 //! plus the roll-call outcome columns and the party-level block row shape
 //! that only the AR's published tallies state (tech-lead rulings A3/A4).
-//! The A4 granularity report is built in the sibling [`detail`] module.
+//! The A4 granularity report is built in the sibling `detail` module.
 //! Owned by t5.
 
 pub(crate) mod detail;
 pub(crate) mod roster;
 pub(crate) mod telemetry;
-
 
 use crate::db::DbError;
 use crate::db::write::Tx;

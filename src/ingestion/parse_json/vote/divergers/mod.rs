@@ -147,6 +147,5 @@ fn is_non_person_label(label: &str) -> bool {
     NON_PERSON_LABELS.iter().any(|prefix| key.starts_with(prefix))
 }
 
-
 #[cfg(test)]
 mod tests;

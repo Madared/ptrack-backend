@@ -5,7 +5,7 @@
 //!
 //! This file is the module list and re-exports only (tech-lead ruling A2:
 //! `mod.rs` ≤ 80 lines). The shared coercion helpers A2 mandates for
-//! `parse_json` live in [`coerce`] beside it and are re-exported here, so
+//! `parse_json` live in the sibling `coerce` module, re-exported here, so
 //! the public path stays `ingestion::parse_json::…` for `parse.rs`, t6 and
 //! the tests; the format-specific DTOs and their mapping live in the three
 //! dataset modules.

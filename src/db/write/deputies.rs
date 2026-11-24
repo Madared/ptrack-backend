@@ -8,7 +8,7 @@ use crate::domain::norm::norm;
 use crate::domain::DeputadoMandate;
 
 /// Upsert a deputy person row; `name_norm` is derived via `domain::norm`.
-/// The A4.1 short-name columns are written by [`upsert_deputy_identity`]
+/// The A4.1 short-name columns are written by [`set_deputy_identity`]
 /// beside it - this entry point keeps the surface t1 declared unchanged.
 pub async fn upsert_deputy<'e>(
     tx: impl sqlx::PgExecutor<'e>,

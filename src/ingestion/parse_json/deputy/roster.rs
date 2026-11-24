@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use super::reference_rows::party_row;
-use super::registry::{add_registry_only, same_sigla, seated_ids};
+use super::registry::{add_registry_only, same_acronym, seated_ids};
 use super::{BioRegistry, InformacaoBase, RawAffiliation, RawDeputy};
 use crate::db::ingest::{DeputiesRows, DeputyRow, ReferenceRows};
 use crate::domain::norm::norm;
@@ -80,9 +80,9 @@ fn pair(
     target: &Target,
     skipped: &mut Skipped,
 ) -> Option<(DeputyRow, DeputadoMandate)> {
-    let id = opaque(&deputy.dep_cad_id)?;
-    let stated = text(&deputy.leg_des);
-    if stated.is_some() && !same_sigla(&stated, &target.legislature_id) {
+    let id = opaque(&deputy.registration_id)?;
+    let stated = text(&deputy.legislature_label);
+    if stated.is_some() && !same_acronym(&stated, &target.legislature_id) {
         skipped.other_legislature += 1;
         return None;
     }
@@ -97,8 +97,8 @@ fn pair(
         DeputadoMandate {
             deputado_id: id,
             name,
-            party: latest_affiliation(&deputy.dep_gp),
-            constituency: text(&deputy.dep_cp_des),
+            party: latest_affiliation(&deputy.affiliations),
+            constituency: text(&deputy.constituency),
             legislatura_id: target.legislature_id.clone(),
         },
     ))
@@ -122,15 +122,15 @@ fn person_row(id: String, name: String, short: Option<String>) -> DeputyRow {
 /// from the official name after `norm()` (A4.1: equal spellings would make
 /// the second index key a duplicate of the first).
 fn parliamentary_name(deputy: &RawDeputy, official: &str) -> Option<String> {
-    let short = text(&deputy.dep_nome_parlamentar)?;
+    let short = text(&deputy.parliamentary_name)?;
     (norm(&short) != norm(official)).then_some(short)
 }
 
 /// Published name: full name, else the parliamentary name, else the record is
 /// skipped with a count (a name is never invented for a person).
 fn named(deputy: &RawDeputy, skipped: &mut Skipped) -> Option<String> {
-    let name = text(&deputy.dep_nome_completo)
-        .or_else(|| text(&deputy.dep_nome_parlamentar))
+    let name = text(&deputy.full_name)
+        .or_else(|| text(&deputy.parliamentary_name))
         .filter(|n| !n.is_empty());
     if name.is_none() {
         skipped.nameless += 1;
@@ -141,23 +141,23 @@ fn named(deputy: &RawDeputy, skipped: &mut Skipped) -> Option<String> {
 /// Seated iff the AR states an `Efetivo*` situation, the biography registry
 /// lists this cad id, or neither signal exists anywhere in the payload.
 fn seated(deputy: &RawDeputy, biographies: &BTreeSet<String>, id: &str) -> bool {
-    if deputy.dep_situacao.is_empty() && biographies.is_empty() {
+    if deputy.situations.is_empty() && biographies.is_empty() {
         return true;
     }
     biographies.contains(id)
         || deputy
-            .dep_situacao
+            .situations
             .iter()
-            .any(|s| norm(&text(&s.sio_des).unwrap_or_default()).starts_with(SEATED))
+            .any(|s| norm(&text(&s.label).unwrap_or_default()).starts_with(SEATED))
 }
 
 /// Affiliation with the latest start date: the party at mandate time.
 fn latest_affiliation(groups: &[RawAffiliation]) -> Option<PartyRef> {
-    let (sigla, _) = groups
+    let (acronym, _) = groups
         .iter()
-        .filter_map(|g| Some((text(&g.gp_sigla)?, text(&g.gp_dt_inicio).unwrap_or_default())))
+        .filter_map(|g| Some((text(&g.acronym)?, text(&g.start_date).unwrap_or_default())))
         .max_by_key(|(_, since)| since.clone())?;
-    party_row(Some(sigla), None).map(|p| PartyRef { id: p.id, acronym: p.acronym })
+    party_row(Some(acronym), None).map(|p| PartyRef { id: p.id, acronym: p.acronym })
 }
 
 /// A mandate may name a group the file's own list omits (a mixed group). The

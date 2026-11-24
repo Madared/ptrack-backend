@@ -20,19 +20,20 @@ pub(super) fn seated_ids(registry: Option<&BioRegistry>, target: &Target) -> BTr
     registry
         .iter()
         .filter(|bio| entry(bio, target).is_some())
-        .filter_map(|bio| opaque(&bio.cad_id))
+        .filter_map(|bio| opaque(&bio.registration_id))
         .collect()
 }
 
 /// The registry entry of the legislature being written, when it states one.
 pub(super) fn entry<'a>(bio: &'a RawBio, target: &Target) -> Option<&'a RawBioLegislature> {
-    bio.cad_deputado_legis
+    bio.legislature_history
         .iter()
-        .find(|l| same_sigla(&text(&l.leg_des), &target.legislature_id))
+        .find(|l| same_acronym(&text(&l.legislature_label), &target.legislature_id))
 }
 
-/// Sigla comparison, tolerant of the AR's `xvii` / `XVII Legislatura` drift.
-pub(super) fn same_sigla(value: &Option<String>, wanted: &str) -> bool {
+/// Legislature label comparison, tolerant of the AR's `xvii` / `XVII Legislatura`
+/// drift (the label is the row key, AD-6).
+pub(super) fn same_acronym(value: &Option<String>, wanted: &str) -> bool {
     let Some(value) = value else { return false };
     norm(value).split_whitespace().next().unwrap_or_default() == norm(wanted)
 }
@@ -47,11 +48,11 @@ pub(super) fn add_registry_only(
     let Some(registry) = registry else { return };
     let known: BTreeSet<String> = rows.mandates.iter().map(|m| m.deputado_id.clone()).collect();
     for bio in registry {
-        let (Some(id), Some(entry)) = (opaque(&bio.cad_id), entry(bio, target)) else { continue };
+        let (Some(id), Some(entry)) = (opaque(&bio.registration_id), entry(bio, target)) else { continue };
         if known.contains(&id) {
             continue;
         }
-        let name = text(&bio.cad_nome_completo).unwrap_or_else(|| id.clone());
+        let name = text(&bio.full_name).unwrap_or_else(|| id.clone());
         rows.deputies.push(DeputyRow {
             person: Deputado { id: id.clone(), name: name.clone() },
             // RegistoBiografico states no per-person page URL and no
@@ -70,8 +71,8 @@ fn mandate(id: &str, name: &str, entry: &RawBioLegislature, target: &Target) -> 
     DeputadoMandate {
         deputado_id: id.to_string(),
         name: name.to_string(),
-        party: party_row(text(&entry.gp_sigla), None).map(|p| PartyRef { id: p.id, acronym: p.acronym }),
-        constituency: text(&entry.ce_des),
+        party: party_row(text(&entry.acronym), None).map(|p| PartyRef { id: p.id, acronym: p.acronym }),
+        constituency: text(&entry.constituency),
         legislatura_id: target.legislature_id.clone(),
     }
 }

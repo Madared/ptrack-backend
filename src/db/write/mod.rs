@@ -46,9 +46,10 @@ pub async fn dataset_row_count<'e>(
         "partidos" => (PARTIES_SQL, false),
         "deputados" => (DEPUTIES_SQL, true),
         "iniciativas" => (INITIATIVES_SQL, true),
-        // Unknown dataset name: a caller bug, surfaced, never a silent count
-        // of some other table.
-        _ => return Err(DbError::Sqlx(sqlx::Error::RowNotFound)),
+        // Unknown dataset name: a caller bug, surfaced as its own error class
+        // (never a fabricated row-not-found, which the api would map to a
+        // driver failure, and never a silent count of some other table).
+        _ => return Err(DbError::UnknownDataset(dataset.to_string())),
     };
     let mut q = sqlx::query(sql);
     if scoped {

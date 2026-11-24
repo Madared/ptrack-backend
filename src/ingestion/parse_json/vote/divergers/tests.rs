@@ -1,7 +1,6 @@
 //! Unit tests for the recorded-divergence extraction (A4 §1): every
 //! item shape, skip reason and the two suppression rules, driven from
-//! printed  text and a fixture deputy index — no IO.
-
+//! printed text and a fixture deputy index — no IO.
 
 use super::*;
 use crate::db::ingest::DeputyIndexRow;

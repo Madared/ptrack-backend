@@ -40,7 +40,7 @@ pub(super) fn one_roll_call(
     rows: &mut InitiativeRows,
     warnings: &mut Vec<String>,
 ) {
-    let Some(vote_date) = vote_date(&vote.stated_date, &event.data_fase) else {
+    let Some(vote_date) = vote_date(&vote.stated_date, &event.phase_date) else {
         note(warnings, "roll call states no date, and neither does its event: skipped");
         return;
     };
@@ -170,7 +170,9 @@ fn blocks_of(
 
 /// Ballots of a full nominal list (`DetalheVotacao`, carrier of A3.1):
 /// written exactly as stated — no completion, no substitution. A ballot
-/// naming no cad id is dropped; there is no key to publish it under.
+/// naming no cad id is dropped; there is no key to publish it under. The
+/// name key is recorded per row (A4.1) and `NameKey::Full` is the default,
+/// so a cad-id ballot (no name lookup happened) never misstates a match.
 fn ballots_of(roll_call_id: &str, vote: &RawRollCall, rows: &mut InitiativeRows) {
     for ballot in &vote.ballots {
         let (Some(deputado_id), Some(stated)) = (opaque(&ballot.registration_id), text(&ballot.vote))

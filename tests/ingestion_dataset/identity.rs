@@ -33,5 +33,5 @@ async fn resolved_by_splits_divergers_by_matched_key() {
     let detail = helpers::iniciativas_detail(&pool).await;
     assert_eq!(detail["resolved_by"]["parliamentary_name"], 1, "resolved_by telemetry (A4.1 §3)");
     assert_eq!(detail["resolved_by"]["full_name"], 0, "the other ballot is a roll_call, not a name match");
-    assert_eq!(detail["voto_recorded_divergence"], 1);
+    assert_eq!(detail["ballot_recorded_divergence"], 1);
 }

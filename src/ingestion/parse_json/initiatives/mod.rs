@@ -19,30 +19,38 @@ use trail::{authors, events, last_event_date, page_url, state};
 pub(crate) mod trail;
 
 /// One `Iniciativas<Leg>_json.txt` record: only the fields the domain model
-/// consumes are named; every other published key stays in `raw_fetch` (FR-8).
-/// Renamed identifiers carry their wire key as a serde literal (rev 5).
+/// consumes are held; every other published key stays in `raw_fetch` (FR-8).
+/// A5 §B: the holding identifiers are English, the AR spellings live only in
+/// the serde wire literals below (container `rename_all` is overridden per
+/// field because the AR prefixes the keys it publishes).
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct RawInitiative {
     #[serde(rename = "IniId")]
     pub initiative_id: Maybe,
-    /// Legislature sigla as published (`XVII`).
+    /// Legislature label as published (`XVII`).
     #[serde(rename = "IniLeg")]
     pub legislature_id: Maybe,
     /// Official number without the legislature (`12`).
-    pub ini_nr: Maybe,
+    #[serde(rename = "IniNr")]
+    pub number: Maybe,
     /// Title; the export sometimes spells the key camelCase (FR-9 drift).
-    #[serde(alias = "iniTitulo")]
-    pub ini_titulo: Maybe,
+    #[serde(rename = "IniTitulo", alias = "iniTitulo")]
+    pub title: Maybe,
     /// Printed type, e.g. `Proposta de Lei`.
-    pub ini_desc_tipo: Maybe,
+    #[serde(rename = "IniDescTipo")]
+    pub type_description: Maybe,
     /// Coded type, e.g. `P`.
-    pub ini_tipo: Maybe,
+    #[serde(rename = "IniTipo")]
+    pub kind: Maybe,
     /// Current procedural phase, when the export states one.
-    pub ini_fase: Maybe,
-    pub ini_epigrafe: Maybe,
+    #[serde(rename = "IniFase")]
+    pub phase: Maybe,
+    #[serde(rename = "IniEpigrafe")]
+    pub epigraph: Maybe,
     /// Session start the export states for its legislature.
-    pub data_inicioleg: Maybe,
+    #[serde(rename = "DataInicioleg")]
+    pub legislature_start: Maybe,
     #[serde(rename = "IniEventos")]
     #[serde(default, deserialize_with = "null_list")]
     pub events: Vec<trail::RawEvent>,
@@ -92,8 +100,8 @@ pub fn initiatives(
 /// NOT NULL and the contract never shows an invented title (NFR-11).
 fn initiative(raw: &RawInitiative, target: &Target) -> Option<Initiative> {
     let id = opaque(&raw.initiative_id)?;
-    let title = text(&raw.ini_titulo)
-        .or_else(|| text(&raw.ini_epigrafe))
+    let title = text(&raw.title)
+        .or_else(|| text(&raw.epigraph))
         .filter(|t| !t.is_empty())?;
     let trail = events(raw);
     Some(Initiative {
@@ -101,7 +109,7 @@ fn initiative(raw: &RawInitiative, target: &Target) -> Option<Initiative> {
         legislatura_id: text(&raw.legislature_id).unwrap_or_else(|| target.legislature_id.clone()),
         title,
         number: official_number(raw),
-        tipo: text(&raw.ini_desc_tipo).or_else(|| text(&raw.ini_tipo)).unwrap_or_default(),
+        tipo: text(&raw.type_description).or_else(|| text(&raw.kind)).unwrap_or_default(),
         estado: state(raw, &trail),
         last_event_date: last_event_date(&trail),
         // The payload's own page link when published, else the stable portal
@@ -115,7 +123,7 @@ fn initiative(raw: &RawInitiative, target: &Target) -> Option<Initiative> {
 /// The `12/XVII` spelling the contract searches on (FR-30), built from the
 /// two parts the AR publishes.
 fn official_number(raw: &RawInitiative) -> Option<String> {
-    let nr = text(&raw.ini_nr)?;
+    let nr = text(&raw.number)?;
     let leg = text(&raw.legislature_id)?;
     Some(format!("{nr}/{leg}"))
 }
@@ -138,6 +146,6 @@ fn seed_closure(rows: &mut InitiativeRows, raw: &RawInitiative, target: &Target)
 fn declared_legislature(raw: &RawInitiative, target: &Target) -> Option<Legislatura> {
     let id = text(&raw.legislature_id).unwrap_or_else(|| target.legislature_id.clone());
     let number = roman_to_number(&id)?;
-    let start_date = date(&raw.data_inicioleg)?;
+    let start_date = date(&raw.legislature_start)?;
     Some(Legislatura { id, number, start_date, end_date: None })
 }

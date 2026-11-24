@@ -1,7 +1,9 @@
 //! InformacaoBase + RegistoBiografico parsing (FR-9): DTOs with serde
-//! discipline (container-level `rename_all`, `alias` only for the portal's
+//! discipline (container-level `rename_all`, an `alias` only for the portal's
 //! genuine casing exceptions, `default` everywhere, no `deny_unknown_fields`),
-//! plus the two entry points `parse_json` re-exports. Mapping is in [`rows`].
+//! plus the two entry points `parse_json` re-exports. Mapping is in
+//! [`reference_rows`] and [`roster`]. A5 §B: every holding identifier is
+//! English; the AR spellings are serde wire literals only.
 
 pub(crate) mod reference_rows;
 pub(crate) mod registry;
@@ -32,68 +34,79 @@ pub struct InformacaoBase {
     pub deputies: Vec<RawDeputy>,
 }
 
-/// `DetalheLegislatura`: `{dtfim, dtini, id, sigla, siglaAntiga}`.
+/// `DetalheLegislatura`: the AR's own session record (id, acronym, dates).
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RawLegislature {
-    /// AR internal id, kept for audit; the row key is the sigla (see `rows`).
+    /// AR internal id, kept for audit; the published acronym is the row key.
     pub id: Maybe,
-    /// Roman sigla as published, e.g. `XVII`.
-    pub sigla: Maybe,
+    /// Roman legislature acronym as published, e.g. `XVII`: the AR's short
+    /// spelling of the legislature, and the row key every file family carries
+    /// (the serde literal below is its wire name).
+    #[serde(rename = "sigla")]
+    pub acronym: Maybe,
     #[serde(rename = "dtini", alias = "dtIni")]
-    pub dtini: Maybe,
+    pub start_date: Maybe,
     #[serde(rename = "dtfim", alias = "dtFim")]
-    pub dtfim: Maybe,
+    pub end_date: Maybe,
 }
 
-/// `GruposParlamentares[]`: `{nome, sigla}`.
+/// `GruposParlamentares[]`: the published group name plus its acronym.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RawGroup {
-    pub nome: Maybe,
-    pub sigla: Maybe,
+    #[serde(rename = "nome")]
+    pub name: Maybe,
+    #[serde(rename = "sigla")]
+    pub acronym: Maybe,
 }
 
 /// One `Deputados[]` entry.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct RawDeputy {
-    /// Biographic/cad id: the key `RegistoBiografico` and iniciativa author
+    /// Biographic/cad id: the key `RegistoBiografico` and initiative author
     /// lists use too (AD-6).
     #[serde(rename = "DepCadId", alias = "depCadId")]
-    pub dep_cad_id: Maybe,
+    pub registration_id: Maybe,
     #[serde(rename = "DepNomeCompleto")]
-    pub dep_nome_completo: Maybe,
+    pub full_name: Maybe,
     #[serde(rename = "DepNomeParlamentar")]
-    pub dep_nome_parlamentar: Maybe,
+    pub parliamentary_name: Maybe,
     /// Electoral circle name (`Açores`, `Lisboa`, `Europa`, …).
     #[serde(rename = "DepCPDes", alias = "DepCpDes")]
-    pub dep_cp_des: Maybe,
+    pub constituency: Maybe,
     /// Group affiliations inside this legislature.
     #[serde(rename = "DepGP", alias = "DepGp")]
     #[serde(default, deserialize_with = "null_list")]
-    pub dep_gp: Vec<RawAffiliation>,
+    pub affiliations: Vec<RawAffiliation>,
     /// Situations: `Efetivo`, `Suplente`, `Renunciou`, …
+    #[serde(rename = "DepSituacao")]
     #[serde(default, deserialize_with = "null_list")]
-    pub dep_situacao: Vec<RawSituation>,
+    pub situations: Vec<RawSituation>,
     #[serde(rename = "LegDes")]
-    pub leg_des: Maybe,
+    pub legislature_label: Maybe,
 }
 
-/// One `DepGP[]` entry: `{gpDtFim, gpDtInicio, gpId, gpSigla}`.
+/// One `DepGP[]` entry: a group membership with its stated date range.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RawAffiliation {
-    pub gp_sigla: Maybe,
-    pub gp_dt_inicio: Maybe,
-    pub gp_dt_fim: Maybe,
+    #[serde(rename = "gpSigla")]
+    pub acronym: Maybe,
+    #[serde(rename = "gpDtInicio")]
+    pub start_date: Maybe,
+    #[serde(rename = "gpDtFim")]
+    pub end_date: Maybe,
 }
 
-/// One `DepSituacao[]` entry: `{sioDes, sioDtFim, sioDtInicio}`.
+/// One `DepSituacao[]` entry: the seat-status label (the date range is not
+/// read; only "is this person seated" decides the mandate).
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RawSituation {
-    pub sio_des: Maybe,
+    #[serde(rename = "sioDes")]
+    pub label: Maybe,
 }
 
 /// Root of `RegistoBiografico<Leg>_json.txt`: a bare array of cad records.
@@ -104,27 +117,27 @@ pub type BioRegistry = Vec<RawBio>;
 #[serde(rename_all = "PascalCase", default)]
 pub struct RawBio {
     #[serde(rename = "CadId")]
-    pub cad_id: Maybe,
+    pub registration_id: Maybe,
     #[serde(rename = "CadNomeCompleto")]
-    pub cad_nome_completo: Maybe,
+    pub full_name: Maybe,
     /// Per-legislature affiliation history.
     #[serde(rename = "CadDeputadoLegis")]
     #[serde(default, deserialize_with = "null_list")]
-    pub cad_deputado_legis: Vec<RawBioLegislature>,
+    pub legislature_history: Vec<RawBioLegislature>,
 }
 
-/// One `CadDeputadoLegis[]` entry: `{CeDes, GpSigla, LegDes, ParSigla, …}`.
+/// One `CadDeputadoLegis[]` entry: the seat, group and party as recorded.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct RawBioLegislature {
     #[serde(rename = "LegDes")]
-    pub leg_des: Maybe,
+    pub legislature_label: Maybe,
     #[serde(rename = "CeDes")]
-    pub ce_des: Maybe,
+    pub constituency: Maybe,
     #[serde(rename = "GpSigla")]
-    pub gp_sigla: Maybe,
+    pub acronym: Maybe,
     #[serde(rename = "ParSigla")]
-    pub par_sigla: Maybe,
+    pub party_acronym: Maybe,
 }
 
 /// `legislaturas` + `partidos` rows from the InformacaoBase payload.

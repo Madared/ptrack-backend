@@ -1,5 +1,5 @@
 //! InformacaoBase → `legislatura` + `partido` reference rows, and the shared
-//! acronym/sigla coercions the deputy mapping reuses (FR-9). A2 split of the
+//! acronym coercions the deputy mapping reuses (FR-9). A2 split of the
 //! InformacaoBase module.
 
 use crate::db::ingest::ReferenceRows;
@@ -13,7 +13,7 @@ use crate::ingestion::parse::Target;
 
 /// Reference rows: the legislature the file documents plus its group list.
 ///
-/// `legislatura.id` is the AR's published roman sigla uppercased (`XVII`): the
+/// `legislatura.id` is the AR's published roman label uppercased (`XVII`): the
 /// only legislature identifier present in EVERY file family (`IniLeg`,
 /// `LegDes`, portal folder title), so mandates and initiatives join it as an
 /// opaque passthrough (AD-6) — no lookup table, no reformatting, and the
@@ -34,24 +34,24 @@ pub(super) fn rows(base: &InformacaoBase, target: &Target) -> (ReferenceRows, Ve
     let parties = base
         .parliamentary_groups
         .iter()
-        .filter_map(|g| party_row(text(&g.sigla), text(&g.nome)))
+        .filter_map(|g| party_row(text(&g.acronym), text(&g.name)))
         .collect();
     (ReferenceRows { legislatures, parties }, warnings)
 }
 
-/// One `Legislatura` row, numbered from the roman sigla and dated as stated.
+/// One `Legislatura` row, numbered from the published label and dated as stated.
 fn legislature_row(detail: &RawLegislature, target: &Target) -> Option<Legislatura> {
-    let id = label_of(&detail.sigla, target);
+    let id = label_of(&detail.acronym, target);
     let number = roman_to_number(&id)?;
     Some(Legislatura {
         id,
         number,
-        start_date: date(&detail.dtini)?,
-        end_date: date(&detail.dtfim),
+        start_date: date(&detail.start_date)?,
+        end_date: date(&detail.end_date),
     })
 }
 
-/// Sigla to key a row by: the payload's own value, else the folder's.
+/// Acronym to key a row by: the payload's own value, else the folder's.
 pub(super) fn label_of(value: &Maybe, target: &Target) -> String {
     text(value)
         .map(|s| norm(&s).to_uppercase())
@@ -59,8 +59,8 @@ pub(super) fn label_of(value: &Maybe, target: &Target) -> String {
 }
 
 /// `Partido` from a published acronym; id = normalized acronym (schema rule).
-pub(super) fn party_row(sigla: Option<String>, name: Option<String>) -> Option<Partido> {
-    let acronym = sigla.map(|s| norm(&s).to_uppercase()).filter(|a| !a.is_empty())?;
+pub(super) fn party_row(acronym: Option<String>, name: Option<String>) -> Option<Partido> {
+    let acronym = acronym.map(|s| norm(&s).to_uppercase()).filter(|a| !a.is_empty())?;
     Some(Partido {
         name: name.unwrap_or_else(|| acronym.clone()),
         id: acronym.to_lowercase(),

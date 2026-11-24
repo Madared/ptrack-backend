@@ -28,7 +28,7 @@ pub enum Dataset {
     /// `deputado` + `mandato` rows.
     Deputies,
     /// `iniciativa`, `author`, `iniciativa_event`, `votacao`,
-    /// `votacao_partido`, `voto` rows.
+    /// `party_block_votes` (A3/A4 rev-5 spelling) and `voto` rows.
     Initiatives,
 }
 
@@ -121,7 +121,7 @@ pub enum LegislatureSelector {
 }
 
 impl LegislatureSelector {
-    /// Parse `--legislatura`: `current`, a number, or a roman sigla. t6 uses
+    /// Parse `--legislatura`: `current`, a number, or a roman label. t6 uses
     /// the same entry point for one-backfill-per-run selection.
     pub fn number(value: &str) -> Option<LegislatureSelector> {
         if value == "current" {

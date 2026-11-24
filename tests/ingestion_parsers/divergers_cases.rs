@@ -123,13 +123,13 @@ fn malformed_detalhe_is_a_warning_never_an_error_and_never_a_guessed_row() {
 fn row_count_detail_reports_granularity_of_the_initiatives_replace() {
     let rows = divergers();
     let detail = ptrack_backend::db::ingest::row_count_detail(&rows);
-    assert_eq!(detail["votacao"], 4);
-    assert_eq!(detail["voto_roll_call"], 2);
-    assert_eq!(detail["voto_recorded_divergence"], 2);
+    assert_eq!(detail["roll_call"], 4);
+    assert_eq!(detail["ballot_roll_call"], 2);
+    assert_eq!(detail["ballot_recorded_divergence"], 2);
     assert_eq!(detail["divergence_skipped"], 6);
     assert_eq!(detail["skip_reasons"]["unknown_deputy"], 2);
     assert_eq!(detail["skip_reasons"]["conflicting_name_key"], 1);
     assert_eq!(detail["resolved_by"]["full_name"], 1, "Pedro Vaz by official name");
     assert_eq!(detail["resolved_by"]["parliamentary_name"], 1, "Rui Rocha by short name");
-    assert!(detail.get("votacao_partido").is_some());
+    assert!(detail.get("party_block_vote").is_some());
 }

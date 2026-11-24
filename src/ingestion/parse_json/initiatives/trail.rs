@@ -1,6 +1,6 @@
-//! Trail records of one iniciativa: `IniEventos[]` phases, the published
+//! Trail records of one initiative: `IniEventos[]` phases, the published
 //! author lists and the document links (contract §5.6/§5.7). Split from the
-//! Iniciativas DTO file under tech-lead ruling A2.
+//! initiative DTO file under tech-lead ruling A2.
 
 use serde::Deserialize;
 
@@ -14,23 +14,27 @@ use crate::ingestion::parse_json::vote::RawRollCall;
 #[serde(rename_all = "PascalCase", default)]
 pub struct RawEvent {
     /// Phase name (`Entrada`, `Votação na generalidade`, …).
-    pub fase: Maybe,
-    pub data_fase: Maybe,
-    pub obs_fase: Maybe,
+    #[serde(rename = "Fase")]
+    pub phase: Maybe,
+    #[serde(rename = "DataFase")]
+    pub phase_date: Maybe,
+    #[serde(rename = "ObsFase")]
+    pub phase_note: Maybe,
     /// Roll calls published inside this phase (`null` when the phase had none).
     #[serde(default, deserialize_with = "null_list")]
     #[serde(rename = "Votacao", alias = "votacao")]
     pub roll_calls: Vec<RawRollCall>,
 }
 
-/// `IniAutorDeputados[]`: `{GP, idCadastro, nome}` — the AR spells these
+/// `IniAutorDeputados[]` — one named author deputy. The AR spells these
 /// keys camelCase/uppercase, unlike the rest of the record (FR-9 drift).
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RawAuthorDeputy {
-    pub nome: Maybe,
+    #[serde(rename = "nome")]
+    pub name: Maybe,
     #[serde(rename = "GP")]
-    pub gp: Maybe,
+    pub party_acronym: Maybe,
 }
 
 /// `IniAutorGruposParlamentares[]`: `{GP}`.
@@ -38,22 +42,26 @@ pub struct RawAuthorDeputy {
 #[serde(rename_all = "camelCase", default)]
 pub struct RawAuthorGroup {
     #[serde(rename = "GP")]
-    pub gp: Maybe,
+    pub party_acronym: Maybe,
 }
 
-/// `IniAutorOutros`: `{nome, sigla, iniAutorComissao}`.
+/// `IniAutorOutros`: an authoring entity that is not a deputy or a group
+/// (name plus its published acronym; the AR keys are the serde literals).
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RawAuthorOther {
-    pub nome: Maybe,
-    pub sigla: Maybe,
+    #[serde(rename = "nome")]
+    pub name: Maybe,
+    #[serde(rename = "sigla")]
+    pub acronym: Maybe,
 }
 
 /// `Links[]`: a published document or page reference.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct RawLink {
-    pub titulo_documento: Maybe,
+    #[serde(rename = "TituloDocumento")]
+    pub document_title: Maybe,
     #[serde(rename = "URL", alias = "Url")]
     pub url: Maybe,
 }
@@ -71,9 +79,9 @@ pub(super) fn events(raw: &RawInitiative) -> Vec<Event> {
 /// One trail event: phase name, stated date, verbatim note.
 fn event(raw: &RawEvent, index: usize) -> Option<Event> {
     Some(Event {
-        date: date(&raw.data_fase),
-        kind: text(&raw.fase)?,
-        description: text(&raw.obs_fase),
+        date: date(&raw.phase_date),
+        kind: text(&raw.phase)?,
+        description: text(&raw.phase_note),
         ordinal: i32::try_from(index).unwrap_or(i32::MAX),
     })
 }
@@ -84,22 +92,22 @@ pub(super) fn authors(raw: &RawInitiative) -> Vec<Author> {
     let mut list: Vec<Author> = raw
         .author_deputies
         .iter()
-        .filter_map(|a| Some(Author { name: text(&a.nome)?, party_acronym: text(&a.gp) }))
+        .filter_map(|a| Some(Author { name: text(&a.name)?, party_acronym: text(&a.party_acronym) }))
         .collect();
     list.extend(
         raw.author_groups
             .iter()
-            .filter_map(|g| text(&g.gp).map(|sigla| Author { name: sigla.clone(), party_acronym: Some(sigla) })),
+            .filter_map(|g| text(&g.party_acronym).map(|acronym| Author { name: acronym.clone(), party_acronym: Some(acronym) })),
     );
     if let Some(other) = &raw.author_other
-        && let Some(name) = text(&other.nome)
+        && let Some(name) = text(&other.name)
     {
-        list.push(Author { name, party_acronym: text(&other.sigla) });
+        list.push(Author { name, party_acronym: text(&other.acronym) });
     }
     list
 }
 
-/// The iniciativa's own AR page, when the payload links one: never guessed.
+/// The initiative's own AR page, when the payload links one: never guessed.
 pub(super) fn page_url(raw: &RawInitiative) -> Option<String> {
     raw.links
         .iter()
@@ -115,7 +123,7 @@ pub(super) fn last_event_date(events: &[Event]) -> Option<chrono::NaiveDate> {
 /// Current state: the AR's own phase value — `IniFase` when published, else
 /// the last trail event's phase. Values pass through untranslated (NFR-11).
 pub(super) fn state(raw: &RawInitiative, events: &[Event]) -> Option<String> {
-    text(&raw.ini_fase).or_else(|| {
+    text(&raw.phase).or_else(|| {
         events
             .iter()
             .rev()
