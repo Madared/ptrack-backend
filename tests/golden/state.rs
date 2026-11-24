@@ -1,7 +1,8 @@
 //! Shared DB guard for the gated golden tests (tech-lead POLICY R2/R3):
 //! the target must be a seed-restored snapshot whose `data_as_of` and
 //! per-table counts match `tests/golden/provenance.json`, else the gate
-//! self-skips with a printed reason. Scratch-only: until `PTRACK_GOLDEN_DSN`
+//! self-skips with a printed reason — an unreachable target included, since
+//! POLICY R3 forbids a 101 on any non-matching state. Scratch-only: until `PTRACK_GOLDEN_DSN`
 //! names a target, no database is dialed at all, so a plain run can never
 //! migrate or otherwise touch the live `ptrack`.
 
@@ -35,9 +36,10 @@ pub(crate) fn provenance() -> serde_json::Value {
 }
 
 /// golden_state() yields ready state on the guarded snapshot, or `None`
-/// after printing the POLICY R3 skip reason. It dials no database before
-/// `PTRACK_GOLDEN_DSN` is set and never migrates: the seed is already fully
-/// migrated, and the golden path is read-only against every DB, live or not.
+/// after printing the POLICY R3 skip reason — for an unset `PTRACK_GOLDEN_DSN`,
+/// an unreachable target, or a state mismatch alike (never a panic/101). It
+/// dials no database before `PTRACK_GOLDEN_DSN` is set and never migrates: the
+/// seed is already fully migrated, and the golden path is read-only either way.
 pub(crate) async fn golden_state() -> Option<AppState> {
     if std::env::var("PTRACK_DB_TESTING").ok().as_deref() != Some("1") {
         eprintln!("golden gate SKIPPED: set PTRACK_DB_TESTING=1 to run the golden suites");
@@ -46,14 +48,17 @@ pub(crate) async fn golden_state() -> Option<AppState> {
     let dsn = match std::env::var("PTRACK_GOLDEN_DSN") {
         Ok(dsn) => dsn,
         Err(_) => {
-            eprintln!(
-                "golden gate SKIPPED: PTRACK_GOLDEN_DSN is unset; the gates are scratch-only and \
-                 never touch a live DB. Restore the seed first: {RESTORE}"
-            );
+            eprintln!("golden gate SKIPPED: PTRACK_GOLDEN_DSN is unset; the gates are scratch-only and never touch a live DB. Restore the seed first: {RESTORE}");
             return None;
         }
     };
-    let pool = sqlx::PgPool::connect(&dsn).await.expect("golden DB");
+    let pool = match sqlx::PgPool::connect(&dsn).await {
+        Ok(pool) => pool,
+        Err(e) => {
+            eprintln!("golden gate SKIPPED: cannot connect to PTRACK_GOLDEN_DSN ({e}). Restore it: {RESTORE}");
+            return None;
+        }
+    };
     if let Err(reason) = state_matches_manifest(&pool).await {
         eprintln!("golden gate SKIPPED: {reason}. Restore it: {RESTORE}");
         return None;

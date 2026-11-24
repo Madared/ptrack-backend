@@ -7,12 +7,12 @@
 //! and per-table counts) — never from a live-ingested DB.
 //!
 //! Both gated tests share one guard (`state::golden_state`, POLICY R3): they
-//! run only when `PTRACK_DB_TESTING=1` AND `PTRACK_GOLDEN_DSN` points at a
-//! DB restored from the seed whose state matches `provenance.json`; any
-//! other state self-skips with a printed reason, and with
-//! `PTRACK_GOLDEN_DSN` unset no database is dialed at all — the golden path
-//! never migrates or touches the live `ptrack`. Only a state-matched DB may
-//! hard-fail (101). The old claim that the shape gate is data-independent
+//! run only when `PTRACK_DB_TESTING=1` AND `PTRACK_GOLDEN_DSN` reaches a DB
+//! restored from the seed whose state matches `provenance.json`. Every other
+//! case self-skips with a printed reason — DSN unset (then no database is
+//! dialed at all), target unreachable, or state mismatch — so the golden path
+//! never panics (no 101), never migrates and never touches the live `ptrack`.
+//! Only a state-matched reachable DB may hard-fail (101). The old claim that the shape gate is data-independent
 //! is withdrawn (POLICY R3): array lengths and null-vs-value typings move
 //! with the rows, so determinism comes from the frozen seed, not from a
 //! loosened gate — `shape()` stays strict.
