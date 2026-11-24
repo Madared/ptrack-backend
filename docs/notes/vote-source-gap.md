@@ -53,6 +53,8 @@ Counts are the AR's own numbers as fetched on that date; the fetched bodies are 
   spelling; the official-name path stays as the first-precedence key and is exercised by fixtures.
 - `short_name` stored for 263 of 271 XVII deputies (97 %); the remaining 8 publish no *different*
   short name and correctly store NULL (A4.1 1b) — 0 rows where `short_name_norm = name_norm`.
+  (Measurement of the 0052 per-person columns, kept as recorded; from `0061` the same fact is one
+  row per roster — see the t6b section below.)
 - `unknown_deputy` dropped from 142 (pre-A4.1 run) to **0**.
 
 ### `fich=` family probe (A3 step 1) — result: no dedicated votações export
@@ -126,6 +128,51 @@ current spelling authoritative; a bare `--dataset iniciativas` run right after a
 legislature can resolve a few names by the historical spelling (measured 3 of 142, skipped loudly,
 never guessed — A4.1 1a's escalation note applies to any per-legislature identity work).
 
+**SUPERSEDED by t6b / migration `0061` (tech-lead ruling A6).** The run-order note above is the
+measurement record of a storage defect, not a standing rule: `deputies.short_name_norm` held ONE
+spelling per person, so any permutation of a historical replace and a current initiatives-only run
+could move the current resolution numbers (the 3-of-142 drift). A6 ruling 1 moved the published
+parliamentary name to `deputy_parliamentary_names (deputy_id, legislature_id)`, so each roster
+restates its own spellings and A6 R4.3's "current cadence must run last" rule is retired. The
+measurement stays here; the resolution is the section below.
+
+## t6b per-legislature names — order-independence proof (runs 2026-11-24, seeded snapshot copies, `tests/golden/POLICY.md` R2; read from `ingestion_freshness.row_count_detail`, never hand-written)
+
+Coverage restated **per legislature**, which is what the new key makes honest (the person-level line
+above — "263 of 271 XVII deputies" — counted one shared column; these count each roster's own rows):
+
+| Legislature | name rows for that roster | divergers printed | resolved_by | divergence_skipped |
+|---|---|---|---|---|
+| XVII (current) | 263 of 271 seated | 142 | full_name 0, parliamentary_name 142 | 0 |
+| XVI | 274 | 490 | full_name 4, parliamentary_name 486 | 0 |
+| II | 416 | 251 | full_name 8, parliamentary_name 243 | 299 (`malformed_item`, unchanged) |
+
+II is the proof that the ruling was worth making: under 0052 a II backfill resolved **0** printed
+names (251 `unknown_deputy` skips), because the column held a XVII- or XVI-era spelling no II roster
+ever published. With its own roster's spellings it resolves 251 of 251. A6 R4.4 allows historical
+numbers to improve; nothing regressed (XVI holds its 486 + 4 exactly).
+
+**The A6 R4.4 gate itself** — every permutation of {current XVII run, one historical backfill run,
+bare `--dataset iniciativas` re-run} on a snapshot copy of the live data, with **no restoring
+`deputados` run** before the measurement:
+
+| Permutation | XVII `resolved_by` | XVII `unknown_deputy` |
+|---|---|---|
+| XVI backfill → current run → XVI backfill → `--dataset iniciativas` | parliamentary_name 142 | 0 |
+| II backfill → current run → XVI backfill → bare `--dataset iniciativas` | parliamentary_name 142 | 0 |
+| II backfill → `--dataset iniciativas` | parliamentary_name 142 | 0 |
+| current run twice (idempotency, t6 AC4 extended to names) | parliamentary_name 142 | 0 |
+
+The 139 + 3 regression is unmeasurable now, and zero rows satisfy `short_name_norm = name_norm` (the
+A4.1 1b equality rule as A6 R2.4's no-row rule).
+
+**Post-migration gap, documented and not patched (A6 R2.3, AC6):** `0061` copies no data, because a
+surviving per-person value cannot state which legislature published it. On a database migrated
+before its next `deputados` replace, a bare `--dataset iniciativas` run resolves **0 of 142**
+(measured on a snapshot copy: `resolved_by full_name 0, parliamentary_name 0`,
+`skip_reasons.unknown_deputy 142`, exit 0, every skip printed loudly) — full-name key only, never a
+guess. One `deputados` replace closes it, and any full run does it in FR-14 order.
+
 ## Consequences for v0 (all contract-conformant, no fake data)
 
 | Surface | Behaviour today | Why |
@@ -172,10 +219,12 @@ never guessed — A4.1 1a's escalation note applies to any per-legislature ident
 3. **`legislatura.id` is the roman label** (`XVII`) — the only identifier present in every file
    family. `DataInicioleg` is the legislature start; `DataFimleg` is a **session** boundary and is
    NOT written as `legislatura.end_date`.
-4. **Diverger identity (A4.1 — CLOSED with measurements).** Printed names are parliamentary short
+4. **Diverger identity (A4.1 — CLOSED with measurements; A6 — CLOSED with a schema change).** Printed
+ names are parliamentary short
    names; the second key resolves 142/142 (see the A4.1 census section above). If a historical
    legislature shows `DepNomeParlamentar` varying per legislature for one person, t6 escalates
-   rather than widening the key (A4.1 ruling 1a note).
+   rather than widening the key (A4.1 ruling 1a note). **It did, t6 escalated, and A6 landed the
+   per-legislature table; see the t6b section.**
 5. **t6** inherits: the two-key index and acronym-agreement guard, the dataset order (deputados
    before iniciativas per legislature), per-legislature divergence censuses and `resolved_by`
    reporting; DAR narrative parsing stays out of scope (backlog).
