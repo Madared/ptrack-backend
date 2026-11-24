@@ -18,7 +18,9 @@
 //!   `data_as_of`), comparing full bodies byte-for-byte. Point it at a
 //!   restored pre-sweep snapshot with `PTRACK_GOLDEN_DSN`; against a
 //!   re-ingested live DB it reports why it skipped instead of loosening the
-//!   comparison. Both paths were executed at sweep time: 10/10 bodies
+//!   comparison. (N1) The target DB's `ingestion_freshness.source_url` must
+//!   additionally use `path=FAKE` redaction — a restored snapshot alone does
+//!   not make the bytes match. Both paths were executed at sweep time: 10/10 bodies
 //!   byte-identical (pre-sweep code on the snapshot vs post-sweep code on the
 //!   same rows migrated by 0060).
 //!
