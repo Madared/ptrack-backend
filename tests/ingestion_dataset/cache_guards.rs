@@ -24,6 +24,32 @@ async fn raw_cache_audits_dedupes_and_reuses_fresh_payloads() {
     assert!(aged.is_none(), "an expired window never reuses");
 }
 
+/// The dedupe key is the REDACTED url plus the content hash: a rotated
+/// `path=` token on the same bytes must reuse the existing row (deterministic
+/// reuse across fetches), while new bytes under the same faked url must
+/// insert a second row (the content-hash leg of the key).
+#[tokio::test]
+async fn reuse_key_survives_a_rotated_token_but_not_new_content() {
+    let Some(pool) = scratch_pool("redact_reuse").await else { return };
+    let token_a = "https://app.parlamento.pt/webutils/docs/doc.txt?path=TOKEN_A&fich=IniciativasXVII_json.txt";
+    let token_b = "https://app.parlamento.pt/webutils/docs/doc.txt?path=TOKEN_B&fich=IniciativasXVII_json.txt";
+    let faked = "https://app.parlamento.pt/webutils/docs/doc.txt?path=FAKE&fich=IniciativasXVII_json.txt";
+    let payload = "[{\"IniId\":\"900002\"}]";
+    let id_a = db::store_raw_fetch(&pool, "iniciativas", Some("XVII"), token_a, "text/plain", payload)
+        .await.unwrap().expect("the first store inserts a row");
+    let id_b = db::store_raw_fetch(&pool, "iniciativas", Some("XVII"), token_b, "text/plain", payload)
+        .await.unwrap();
+    assert_eq!(id_b, None, "a rotated token dedupes into the existing row");
+    let stored = db::raw_cache::latest_raw_for_url(&pool, "iniciativas", faked).await.unwrap()
+        .expect("both tokens key the same row under path=FAKE");
+    assert_eq!(stored.id, id_a, "the reused row is the first one, no second row");
+    assert_eq!(count(&pool, "raw_fetch").await, 1, "exactly one row for one content");
+    let other = db::store_raw_fetch(&pool, "iniciativas", Some("XVII"), token_b, "text/plain", "[]")
+        .await.unwrap().expect("new content under the same faked url inserts a second row");
+    assert_ne!(other, id_a, "the content-hash leg of the key distinguishes payloads");
+    assert_eq!(count(&pool, "raw_fetch").await, 2, "two payloads, two rows");
+}
+
 #[tokio::test]
 async fn capture_time_redaction_fakes_tokens_at_both_db_writers() {
     let Some(pool) = scratch_pool("redact").await else { return };
