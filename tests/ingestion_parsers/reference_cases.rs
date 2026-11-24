@@ -16,7 +16,7 @@ fn reference_rows_come_from_informacao_base() {
     let DatasetRows::Reference(legislatures) = rows else { panic!("wrong shape") };
     assert_eq!(legislatures.legislatures.len(), 1);
     let xvii = &legislatures.legislatures[0];
-    assert_eq!(xvii.id, "XVII", "the roman sigla is the identifier every family carries");
+    assert_eq!(xvii.id, "XVII", "the roman label is the identifier every family carries");
     assert_eq!(xvii.number, 17);
     assert_eq!(xvii.start_date.to_string(), "2025-06-03");
     assert_eq!(xvii.end_date, None, "an open legislature states no end date");

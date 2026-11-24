@@ -52,12 +52,12 @@ pub fn sniff(body: &str) -> Format {
     }
 }
 
-/// Roman legislature sigla (`XVII`, `17`, `XVII Legislatura`) as a number.
-/// The portal names every folder by its roman sigla and the AR spells the same
+/// Roman legislature label (`XVII`, `17`, `XVII Legislatura`) as a number.
+/// The portal names every folder by its roman numeral and the AR spells the same
 /// value in `IniLeg`/`LegDes`, so this is the only join needed between them.
 /// `Constituinte` and anything unparseable yield `None`.
-pub fn roman_to_number(sigla: &str) -> Option<i32> {
-    let token = norm(sigla);
+pub fn roman_to_number(label: &str) -> Option<i32> {
+    let token = norm(label);
     let token = token.split_whitespace().next().unwrap_or("");
     if token.is_empty() {
         return None;
