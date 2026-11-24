@@ -14,8 +14,9 @@ pub struct DeputyIndexRow {
     pub legislature_id: String,
     /// Stored `deputies.name_norm` (the exact full-name match key).
     pub name_norm: String,
-    /// Stored `deputies.short_name_norm` (A4.1 second key), NULL when the
-    /// AR does not publish a short name that differs from the full name.
+    /// Stored `deputy_parliamentary_names.short_name_norm` for THIS
+    /// legislature (A4.1 second key, A6 ruling 1), NULL when that roster
+    /// publishes no short name differing from the full name.
     pub short_name_norm: Option<String>,
     /// Group acronym of that mandate, when the person sits in a group.
     pub acronym: Option<String>,
@@ -55,11 +56,16 @@ impl ReferenceRows {
 pub struct DeputyRow {
     /// Person row (opaque cad id + published name).
     pub person: Deputy,
+    /// Legislature whose roster published this row: the parliamentary name is
+    /// keyed `(deputy, legislature)` (A6 ruling 1.1), so the writer needs the
+    /// era the row speaks for; it is the parser's own `target.legislature_id`.
+    pub legislature_id: String,
     /// AR source page, when the payload states one.
     pub source_url: Option<String>,
-    /// Published parliamentary short name (A4.1), stored ONLY where the AR
-    /// states one and `norm()` differs from the official name; never served
-    /// (FR-10, AD-3) - it exists for the identity index.
+    /// Published parliamentary short name of THIS legislature's roster (A4.1),
+    /// stored ONLY where the AR states one and `norm()` differs from the
+    /// official name; never served (FR-10, AD-3) - it exists for the identity
+    /// index.
     pub short_name: Option<String>,
     /// Which export stated the short name (`informacao_base` /
     /// `registo_biografico`), audit only (A4.1 ruling 1a).

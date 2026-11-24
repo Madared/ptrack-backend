@@ -55,6 +55,9 @@ pub(super) fn add_registry_only(
         let name = text(&bio.full_name).unwrap_or_else(|| id.clone());
         rows.deputies.push(DeputyRow {
             person: Deputy { id: id.clone(), name: name.clone() },
+            // The registry entry is read for the target roster, so the person
+            // is keyed to that legislature (A6 ruling 1.1).
+            legislature_id: target.legislature_id.clone(),
             // RegistoBiografico states no per-person page URL and no
             // parliamentary name (measured: 0 `CadNomeParlamentar` keys),
             // so both stay NULL — never guessed, never derived (A4.1 1b).

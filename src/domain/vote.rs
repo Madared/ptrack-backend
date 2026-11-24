@@ -131,8 +131,9 @@ pub enum NameKey {
     /// Matched `deputies.name_norm` (the official full name).
     #[default]
     Full,
-    /// Matched `deputies.short_name_norm` (the published parliamentary name,
-    /// A4.1 ruling 1c: accepted only with acronym agreement).
+    /// Matched `deputy_parliamentary_names.short_name_norm` for the checked
+    /// legislature (the published parliamentary name, A4.1 ruling 1c: accepted
+    /// only with acronym agreement; per-roster storage since A6 ruling 1).
     Parliamentary,
 }
 
