@@ -1,0 +1,25 @@
+{
+  "data_as_of": "2026-11-24T16:28:08Z",
+  "capture_commit": "7cd4dd0305b83f8210348fee354148bc2839c21b",
+  "capture_branch": "task/t1b-golden-baseline-refresh",
+  "recaptured_on": "2026-11-24",
+  "recapture_reason": "POLICY R1 one-time re-capture: the 2026-11-24 box rebuild lost the ptrack_t1b_post/pre snapshot DBs and the AR portal legitimately re-ingested (XVII); the original pre-sweep vs post-sweep byte-identity proof (10/10 at merge c0e663c) stays a historical proof on that merge, not a standing requirement to reproduce the lost row state.",
+  "seed": "tests/golden/seed/golden_seed.sql.gz",
+  "counts": {
+    "author": 55431,
+    "ballots": 632,
+    "deputies": 368,
+    "ingestion_freshness": 9,
+    "initiative_events": 32642,
+    "initiatives": 4722,
+    "legislatures": 3,
+    "mandates": 551,
+    "parties": 11,
+    "roll_calls": 4133
+  },
+  "notes": [
+    "Captured from a seeded scratch DB, never the live ptrack: fresh database + this branch's migrations 0001..0060, then data loaded from the current re-ingested state, then ingestion_freshness.source_url redacted to path=FAKE (FR-8) before capture and dump; /api/v1/meta also redacts at read time.",
+    "raw_fetch data is excluded (ingestion cache, not API-served; keeps the committed dump at ~2.3 MB, inside POLICY's ~5 MB bound). Every other table is a verbatim copy of the capture-time state.",
+    "The shared live ptrack gained sibling migration 0061 (t6b-names-per-legislature) after this capture's base; the seed schema is exactly this branch's migrations, so the golden gate never needs to migrate anything."
+  ]
+}

@@ -1,36 +1,36 @@
-//! Golden-response replay (t1b-english-naming AC3).
+//! Golden-response replay (t1b-english-naming AC3), frozen per the
+//! tech-lead golden policy (`tests/golden/POLICY.md`, 2026-11-24).
 //!
-//! `tests/golden/before/*.json` are response bodies captured from the live
-//! dataset BEFORE the English-identifier sweep, served by the pre-sweep code
-//! at this item's merge base (`e338bdb`). The sweep renames identifiers only
-//! (spec rule 1: "data and wire shape must not move"), so the same requests
-//! over the same rows must reproduce the same bytes.
+//! `tests/golden/before/*.json` are the 10 response bodies captured at
+//! re-capture from the committed seed `tests/golden/seed/golden_seed.sql.gz`
+//! (`tests/golden/provenance.json` records `data_as_of`, the capture commit
+//! and per-table counts) — never from a live-ingested DB.
 //!
-//! Two gates, split so neither can lie:
+//! Both gated tests share one guard (`state::golden_state`, POLICY R3): they
+//! run only when `PTRACK_DB_TESTING=1` AND `PTRACK_GOLDEN_DSN` reaches a DB
+//! restored from the seed whose state matches `provenance.json`. Every other
+//! case self-skips with a printed reason — DSN unset (then no database is
+//! dialed at all), target unreachable, or state mismatch — so the golden path
+//! never panics (no 101), never migrates and never touches the live `ptrack`.
+//! Only a state-matched reachable DB may hard-fail (101). The old claim that the shape gate is data-independent
+//! is withdrawn (POLICY R3): array lengths and null-vs-value typings move
+//! with the rows, so determinism comes from the frozen seed, not from a
+//! loosened gate — `shape()` stays strict.
 //!
-//! - `golden_body_shapes_replay_identically` — always runs against the live
-//!   DB. Compares key sets, nesting and value TYPES (never data values), so
-//!   re-ingesting real data cannot break it, while a DTO field renamed
-//!   without its `#[serde(rename)]` always does (proved by
-//!   `replay_detects_a_renamed_wire_field`).
-//! - `golden_bodies_replay_byte_identically` — the strict AC3 check. Runs
-//!   when the target database is still at the captured data state (same
-//!   `data_as_of`), comparing full bodies byte-for-byte. Point it at a
-//!   restored pre-sweep snapshot with `PTRACK_GOLDEN_DSN`; against a
-//!   re-ingested live DB it reports why it skipped instead of loosening the
-//!   comparison. (N1) The target DB's `ingestion_freshness.source_url` must
-//!   additionally use `path=FAKE` redaction — a restored snapshot alone does
-//!   not make the bytes match. Both paths were executed at sweep time: 10/10 bodies
-//!   byte-identical (pre-sweep code on the snapshot vs post-sweep code on the
-//!   same rows migrated by 0060).
-//!
-//! Gated on `PTRACK_DB_TESTING=1` like the other live-DB suites.
+//! Anti-vacuity survives without a DB (they run in every `cargo test`):
+//! `replay_detects_a_renamed_wire_field`, `replay_detects_a_dropped_wire_key`
+//! and `golden_baseline_manifest_is_coherent`.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use ptrack_backend::state::{AppState, SchemaState};
+use ptrack_backend::state::AppState;
 use serde_json::Value;
 use tower::ServiceExt;
+
+#[path = "golden/state.rs"]
+mod state;
+
+use state::golden_state;
 
 /// One captured §5.x surface: golden file stem, request URI.
 const CASES: [(&str, &str); 10] = [
@@ -45,9 +45,6 @@ const CASES: [(&str, &str); 10] = [
     ("partidos", "/api/v1/partidos"),
     ("meta", "/api/v1/meta"),
 ];
-
-/// Live state, shape gate; `PTRACK_GOLDEN_DSN` targets a snapshot instead.
-const DEFAULT_DSN: &str = "postgres://localhost/ptrack";
 
 /// Loads a captured body from `tests/golden/before/`.
 fn golden(stem: &str) -> Value {
@@ -101,20 +98,6 @@ async fn serve(state: AppState, uri: &str) -> (StatusCode, Value) {
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
-/// Ready state on the golden target DB (default: the live `ptrack` DB).
-async fn golden_state() -> Option<AppState> {
-    if std::env::var("PTRACK_DB_TESTING").ok().as_deref() != Some("1") {
-        eprintln!("skipping golden replay (set PTRACK_DB_TESTING=1 for the live DB)");
-        return None;
-    }
-    let dsn = std::env::var("PTRACK_GOLDEN_DSN").unwrap_or_else(|_| DEFAULT_DSN.to_string());
-    let pool = sqlx::PgPool::connect(&dsn).await.expect("golden DB");
-    ptrack_backend::db::run_migrations(&pool).await.expect("migrations");
-    let schema = SchemaState::new();
-    schema.set_ready();
-    Some(AppState { pool, schema })
-}
-
 #[tokio::test]
 async fn golden_body_shapes_replay_identically() {
     let Some(state) = golden_state().await else { return };
@@ -133,20 +116,11 @@ async fn golden_body_shapes_replay_identically() {
     assert!(diffs.is_empty(), "golden shape diffs:\n{}", diffs.join("\n"));
 }
 
+/// The strict AC3 byte gate. The state guard already proved the target DB
+/// is the captured baseline, so any diff here is a real wire/body move.
 #[tokio::test]
 async fn golden_bodies_replay_byte_identically() {
     let Some(state) = golden_state().await else { return };
-    let captured = data_as_of(&golden("partidos")).expect("golden carries data_as_of").to_string();
-    let (_, live) = serve(state.clone(), "/api/v1/partidos").await;
-    if data_as_of(&live).as_deref() != Some(captured.as_str()) {
-        eprintln!(
-            "strict golden replay SKIPPED: target DB data_as_of {:?} != captured {captured} — \
-             the rows moved since the pre-sweep capture (re-ingest). Restore the pre-sweep \
-             snapshot and set PTRACK_GOLDEN_DSN to run the strict comparison.",
-            data_as_of(&live)
-        );
-        return;
-    }
     let mut diffs: Vec<String> = Vec::new();
     for (stem, uri) in CASES {
         let (_, after) = serve(state.clone(), uri).await;
@@ -179,4 +153,39 @@ fn replay_detects_a_dropped_wire_key() {
         .expect("detail object")
         .remove("legislatura_id");
     assert_ne!(shape(&before), shape(&leaked), "a missing frozen key must fail the replay");
+}
+
+/// POLICY R3: the committed manifest matches the committed artifacts — it
+/// parses, pins every baseline count, points at a real seed file, and shares
+/// one `data_as_of` with every captured body. DB-free; runs in every
+/// `cargo test`, so the gate can never go vacuous unnoticed.
+#[test]
+fn golden_baseline_manifest_is_coherent() {
+    let manifest = state::provenance();
+    let expected_as_of = manifest["data_as_of"].as_str().expect("manifest data_as_of");
+    assert!(!expected_as_of.is_empty(), "manifest data_as_of is set");
+    assert!(
+        manifest["capture_commit"].as_str().is_some_and(|c| c.len() == 40),
+        "manifest records the 40-hex capture commit"
+    );
+    let counts = manifest["counts"].as_object().expect("manifest counts object");
+    for table in state::TABLES {
+        assert!(counts.contains_key(table), "manifest counts lack {table}");
+        assert!(counts[table].as_i64().is_some_and(|n| n >= 0),
+            "manifest count of {table} is a non-negative integer");
+    }
+    let seed = format!("{}/tests/golden/seed/golden_seed.sql.gz", env!("CARGO_MANIFEST_DIR"));
+    let bytes = std::fs::read(&seed).unwrap_or_else(|e| panic!("{seed}: {e}"));
+    assert!(bytes.starts_with(&[0x1f, 0x8b]), "seed artifact is gzip");
+    let derived = state::seed_copy_counts().unwrap_or_else(|e| panic!("{e}"));
+    for table in state::TABLES {
+        let want = counts[table].as_i64().expect("manifest count is an integer");
+        let got = derived[table];
+        assert_eq!(got, want,
+            "provenance counts[{table}] = {want} but the seed dump has {got} COPY tuples");
+    }
+    for (stem, _) in CASES {
+        assert_eq!(data_as_of(&golden(stem)).as_deref(), Some(expected_as_of),
+            "{stem}: body data_as_of must match the manifest");
+    }
 }
