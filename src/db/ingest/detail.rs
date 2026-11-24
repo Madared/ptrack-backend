@@ -12,10 +12,7 @@ use crate::domain::{BallotSource, NameKey};
 /// The A4 §5 granularity object for `ingestion_freshness.row_count_detail`,
 /// written in the same transaction as the rows. `row_count` keeps its
 /// primary-entity meaning (t6 and `/meta` depend on it); this object names
-/// every table the replace touched, splits ballots by carrier (`roll_call`
-/// = a full nominal list was published, `recorded_divergence` = named
-/// individuals) and publishes the skip report, so coverage claims are
-/// machine-readable instead of rhetorical. The key set is the amendment's.
+/// every table the replace touched. The key set is the amendment's.
 pub fn row_count_detail(rows: &DatasetRows) -> serde_json::Value {
     match rows {
         DatasetRows::Reference(r) if !r.parties.is_empty() => json!({ "partido": r.parties.len() }),
@@ -24,34 +21,41 @@ pub fn row_count_detail(rows: &DatasetRows) -> serde_json::Value {
             "deputado": d.deputies.len(),
             "mandato": d.mandates.len(),
         }),
-        DatasetRows::Initiatives(i) => {
-            let roll = i
-                .ballots
-                .iter()
-                .filter(|b| b.vote_source == BallotSource::RollCall)
-                .count();
-            let divergent: Vec<&crate::domain::VoteRecord> = i
-                .ballots
-                .iter()
-                .filter(|b| b.vote_source == BallotSource::RecordedDivergence)
-                .collect();
-            let by = |key: NameKey| divergent.iter().filter(|b| b.name_key == key).count();
-            json!({
-                "iniciativa": i.initiatives.len(),
-                "iniciativa_event": i.event_count(),
-                "votacao": i.roll_calls.len(),
-                "votacao_partido": i.party_votes.len(),
-                "voto_roll_call": roll,
-                "voto_recorded_divergence": divergent.len(),
-                "divergence_skipped": i.telemetry.skipped(),
-                "resolved_by": {
-                    "full_name": by(NameKey::Full),
-                    "parliamentary_name": by(NameKey::Parliamentary),
-                },
-                "skip_reasons": i.telemetry.reasons(),
-            })
-        }
+        DatasetRows::Initiatives(i) => initiative_detail(i),
     }
+}
+
+/// The initiatives breakdown: every table the replace touched, ballots
+/// split by carrier (`roll_call` = a full nominal list was published,
+/// `recorded_divergence` = named individuals), the `resolved_by` key split
+/// (A4.1 §3) and the skip report - coverage claims machine-readable
+/// instead of rhetorical.
+fn initiative_detail(i: &crate::db::ingest::InitiativeRows) -> serde_json::Value {
+    let roll = i
+        .ballots
+        .iter()
+        .filter(|b| b.vote_source == BallotSource::RollCall)
+        .count();
+    let divergent: Vec<&crate::domain::VoteRecord> = i
+        .ballots
+        .iter()
+        .filter(|b| b.vote_source == BallotSource::RecordedDivergence)
+        .collect();
+    let by = |key: NameKey| divergent.iter().filter(|b| b.name_key == key).count();
+    json!({
+        "iniciativa": i.initiatives.len(),
+        "iniciativa_event": i.event_count(),
+        "votacao": i.roll_calls.len(),
+        "votacao_partido": i.party_votes.len(),
+        "voto_roll_call": roll,
+        "voto_recorded_divergence": divergent.len(),
+        "divergence_skipped": i.telemetry.skipped(),
+        "resolved_by": {
+            "full_name": by(NameKey::Full),
+            "parliamentary_name": by(NameKey::Parliamentary),
+        },
+        "skip_reasons": i.telemetry.reasons(),
+    })
 }
 
 /// A4 §1 skip telemetry for the run summary (AC11): empty for every dataset

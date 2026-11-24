@@ -44,10 +44,20 @@ fn deputies_are_filtered_to_the_stated_seat_and_joined_with_the_registry() {
     // legislature, 950007 registry with no legislature entry.
     assert_eq!(ids, ["950001", "950002", "950003", "950004", "950008"]);
     assert_eq!(data.mandates.len(), 5);
+    assert_skip_warnings(&warnings);
+    assert_mandate_details(&data);
+    assert_eq!(data.closure.legislatures.len(), 1, "mandate FK is satisfied by the closure");
+}
+
+/// The three skip classes the roster must report (never drop silently).
+fn assert_skip_warnings(warnings: &[String]) {
     assert!(warnings.iter().any(|w| w.contains("without a name")), "{warnings:?}");
     assert!(warnings.iter().any(|w| w.contains("another legislature")));
     assert!(warnings.iter().any(|w| w.contains("outside GruposParlamentares")));
+}
 
+/// Per-deputy mandate facts, each stating the published rule it proves.
+fn assert_mandate_details(data: &ptrack_backend::db::ingest::DeputiesRows) {
     let lisbon = data.mandates.iter().find(|m| m.deputado_id == "950001").unwrap();
     assert_eq!(lisbon.constituency.as_deref(), Some("Lisboa"));
     assert_eq!(lisbon.party.as_ref().unwrap().id, "ps");
@@ -62,7 +72,6 @@ fn deputies_are_filtered_to_the_stated_seat_and_joined_with_the_registry() {
     let mixed = data.mandates.iter().find(|m| m.deputado_id == "950004").unwrap();
     assert_eq!(mixed.party.as_ref().unwrap().id, "misto");
     assert!(data.closure.parties.iter().any(|p| p.id == "misto"));
-    assert_eq!(data.closure.legislatures.len(), 1, "mandate FK is satisfied by the closure");
 }
 
 #[test]

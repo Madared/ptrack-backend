@@ -11,19 +11,17 @@
 
 pub(crate) mod blocks;
 pub(crate) mod divergers;
+pub(crate) mod writers;
 
-use chrono::NaiveDate;
 use serde::Deserialize;
 
 use super::Maybe;
-use crate::db::ingest::{InitiativeRows, RollCallRow, VoteOutcome};
-use crate::domain::RollCallVote;
+use crate::db::ingest::InitiativeRows;
 use crate::ingestion::deputy_index::DeputyIndex;
 use crate::ingestion::parse::Target;
 use crate::ingestion::parse_json::initiatives::RawInitiative;
-use crate::ingestion::parse_json::{date, flag, note, null_list, opaque, text};
-use blocks::{ballots_of, blocks_of, classify};
-use divergers::diverger_rows;
+use crate::ingestion::parse_json::{null_list, opaque, text};
+use writers::{RollCallCtx, one_roll_call};
 
 /// `IniEventos[].Votacao[]` as published (lowercase keys, alias-covered).
 #[derive(Debug, Default, Deserialize)]
@@ -92,8 +90,9 @@ pub struct RawBallot {
 }
 
 /// Write every roll call of one initiative: the event row, its published
-/// party blocks, its recorded divergers, and full nominal ballots only where
-/// the payload states them.
+/// party blocks, its recorded divergers, and full nominal ballots only
+/// where the payload states them (the row writing itself is in
+/// [`writers`]).
 pub fn roll_calls(
     raw: &RawInitiative,
     target: &Target,
@@ -103,96 +102,10 @@ pub fn roll_calls(
 ) {
     let Some(initiative_id) = opaque(&raw.initiative_id) else { return };
     let legislature_id = text(&raw.legislature_id).unwrap_or_else(|| target.legislature_id.clone());
+    let ctx = RollCallCtx { initiative_id: &initiative_id, legislature_id: &legislature_id, target, index };
     for event in &raw.events {
         for vote in &event.roll_calls {
-            let Some(vote_date) = vote_date(&vote.stated_date, &event.data_fase) else {
-                note(warnings, "roll call states no date, and neither does its event: skipped");
-                continue;
-            };
-            let Some(roll_call_row_id) = opaque(&vote.identifier) else {
-                note(warnings, "roll call without an id: skipped");
-                continue;
-            };
-            let result = text(&vote.result);
-            let stated = text(&vote.detail_html);
-            let classified = classify(&stated);
-            rows.roll_calls.push(row_of(
-                &roll_call_row_id,
-                &initiative_id,
-                &legislature_id,
-                vote_date,
-                vote,
-                result.clone(),
-                target,
-            ));
-            blocks_of(&roll_call_row_id, &classified.items, vote, rows, warnings);
-            let nominal_count = rows.ballots.len();
-            ballots_of(&roll_call_row_id, vote, rows);
-            let has_nominal_list = rows.ballots.len() > nominal_count;
-            diverger_rows(
-                &roll_call_row_id,
-                &legislature_id,
-                &classified,
-                index,
-                has_nominal_list,
-                rows,
-            );
+            one_roll_call(event, vote, &ctx, rows, warnings);
         }
     }
-}
-
-/// One `votacao` row with its published outcome columns (A3).
-fn row_of(
-    roll_call_id: &str,
-    initiative_id: &str,
-    legislature_id: &str,
-    vote_date: NaiveDate,
-    vote: &RawRollCall,
-    result: Option<String>,
-    target: &Target,
-) -> RollCallRow {
-    RollCallRow {
-        vote: RollCallVote {
-            id: roll_call_id.to_string(),
-            iniciativa_id: initiative_id.to_string(),
-            legislatura_id: legislature_id.to_string(),
-            vote_date,
-            title: text(&vote.description),
-            result: result.clone(),
-            source_url: Some(
-                vote.publication
-                    .first()
-                    .and_then(|p| text(&p.gazette_url))
-                    .unwrap_or_else(|| target.page_url.clone()),
-            ),
-        },
-        outcome: VoteOutcome {
-            unanimous: flag(&vote.unanimous),
-            meeting: text(&vote.meeting),
-            meeting_type: text(&vote.meeting_type),
-            publication: publication_of(&vote.publication),
-            outcome_raw: result,
-        },
-    }
-}
-
-/// Vote date: the roll call's own date, else its parent event's date (A3:
-/// `vote_date` is NOT NULL and a roll call is never dated by guesswork).
-fn vote_date(stated: &Maybe, fallback: &Maybe) -> Option<NaiveDate> {
-    date(stated).or_else(|| date(fallback))
-}
-
-/// Compact gazette reference (`publication`): t6's join key for attaching
-/// later ballot carriers to a known roll call.
-pub(super) fn publication_of(items: &[RawPublication]) -> Option<String> {
-    let rendered: Vec<String> = items
-        .iter()
-        .filter_map(|p| {
-            let series = text(&p.series)?;
-            let issue = text(&p.issue).unwrap_or_default();
-            let published = text(&p.published).unwrap_or_default();
-            Some(format!("{series} n.\u{ba} {issue} de {published}"))
-        })
-        .collect();
-    (!rendered.is_empty()).then(|| rendered.join("; "))
 }

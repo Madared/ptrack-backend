@@ -1,21 +1,12 @@
-//! Party-level blocks of one roll call (A3/A4 §2): the `detalhe` tally lines
-//! plus the `ausencias` group list. The AR publishes group tallies and named
-//! individuals on the SAME lines, so the item classifier here is shared with
-//! [`super::divergers`]: exactly one pass over the printed text, and every
-//! item is classified as group, person, or ignored-with-a-reason.
-//!
-//! Blocks go to `party_block_votes` and are NEVER expanded into ballot rows:
-//! that would publish inferred data as an official record (NFR-3) and make
-//! FR-28's cross-check circular (A3). Owned by t5.
+//! Party-level classification of one roll call's `detalhe` (A3/A4 §1-§2):
+//! the tally lines and the `ausencias` group list arrive as one HTML
+//! string, and the AR prints group blocks and named individuals on the
+//! SAME lines, so exactly one pass over the stripped text classifies every
+//! item as group, person, or ignored-with-a-reason. The row writers live
+//! in [`super::writers`]; the divergence recording in [`super::divergers`]
+//! consumes the same [`Classified`] output. Owned by t5.
 
-use super::RawRollCall;
-use crate::db::ingest::{InitiativeRows, PartyVoteRow};
 use crate::domain::norm::norm;
-use crate::domain::{VoteKind, VoteRecord};
-use crate::ingestion::parse_json::{note, opaque, text};
-
-/// The AR's spelling of "this group was not present" in `ausencias`.
-const ABSENT_LABEL: &str = "Ausente";
 
 /// One classified `detalhe` item on a `label: items` line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,18 +64,8 @@ fn shape_of(label: &str, printed: &str) -> Option<Item> {
     if printed.is_empty() || printed.parse::<i32>().is_ok() {
         return None;
     }
-    if let Some(rest) = printed.strip_suffix(')') {
-        let (name, acronym) = rest.split_once('(')?;
-        let (name, acronym) = (name.trim(), acronym.trim());
-        if !name.is_empty() && is_acronym(acronym) && !is_acronym(name) {
-            return Some(Item::Person {
-                label: label.to_string(),
-                printed: printed.to_string(),
-                name: name.to_string(),
-                acronym: acronym.to_string(),
-            });
-        }
-        return None;
+    if printed.ends_with(')') {
+        return person_item(label, printed);
     }
     if is_acronym(printed) {
         return Some(Item::Group {
@@ -100,6 +81,25 @@ fn shape_of(label: &str, printed: &str) -> Option<Item> {
         return None;
     }
     Some(Item::Group { label: label.to_string(), acronym: acronym.to_string(), count: Some(count) })
+}
+
+/// The `Maria Silva (PS)` person shape (A4 §1): name and parenthetical
+/// acronym both required; anything else ending in `)` (a one-token name,
+/// a non-acronym parenthetical like `(PSD/PS)`) is left to the caller to
+/// count as malformed - never guessed into a row.
+fn person_item(label: &str, printed: &str) -> Option<Item> {
+    let rest = printed.strip_suffix(')')?;
+    let (name, acronym) = rest.split_once('(')?;
+    let (name, acronym) = (name.trim(), acronym.trim());
+    if name.is_empty() || !is_acronym(acronym) || is_acronym(name) {
+        return None;
+    }
+    Some(Item::Person {
+        label: label.to_string(),
+        printed: printed.to_string(),
+        name: name.to_string(),
+        acronym: acronym.to_string(),
+    })
 }
 
 /// Acronyms are short, letter-leading tokens without spaces; two-letter
@@ -141,58 +141,4 @@ pub(super) fn strip_tags(value: &str) -> String {
     out
 }
 
-/// Party block rows: the classified group items plus the `ausencias` list.
-pub(super) fn blocks_of(
-    roll_call_id: &str,
-    items: &[Item],
-    vote: &RawRollCall,
-    rows: &mut InitiativeRows,
-    warnings: &mut Vec<String>,
-) {
-    for item in items {
-        let Item::Group { label, acronym, count } = item else { continue };
-        let (kind, raw) = VoteKind::from_raw(label);
-        if kind == VoteKind::Other {
-            note(warnings, &format!("unmapped AR block label: {}", norm(label)));
-        }
-        rows.party_votes.push(PartyVoteRow {
-            roll_call_id: roll_call_id.to_string(),
-            party_acronym: acronym.clone(),
-            vote: kind,
-            raw_vote: raw,
-            member_count: *count,
-        });
-    }
-    for absent in &vote.absences {
-        if let Some(acronym) = text(absent) {
-            rows.party_votes.push(PartyVoteRow {
-                roll_call_id: roll_call_id.to_string(),
-                party_acronym: acronym,
-                vote: VoteKind::from_raw(ABSENT_LABEL).0,
-                raw_vote: None,
-                member_count: None,
-            });
-        }
-    }
-}
-
-/// Ballots of a full nominal list (`DetalheVotacao`, carrier of A3.1):
-/// written exactly as stated — no completion, no substitution. A ballot
-/// naming no cad id is dropped; there is no key to publish it under.
-pub(super) fn ballots_of(roll_call_id: &str, vote: &RawRollCall, rows: &mut InitiativeRows) {
-    for ballot in &vote.ballots {
-        let (Some(deputado_id), Some(stated)) = (opaque(&ballot.registration_id), text(&ballot.vote)) else { continue };
-        let (kind, raw) = VoteKind::from_raw(&stated);
-        rows.ballots.push(VoteRecord {
-            votacao_id: roll_call_id.to_string(),
-            deputado_id,
-            vote: kind,
-            raw_vote: raw,
-            party_acronym: text(&ballot.acronym),
-            vote_source: crate::domain::BallotSource::RollCall,
-            provenance: None,
-            name_key: crate::domain::NameKey::default(),
-        });
-    }
-}
 

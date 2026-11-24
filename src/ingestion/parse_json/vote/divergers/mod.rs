@@ -28,8 +28,8 @@ const NON_PERSON_LABELS: [&str; 5] =
 /// Write the named individuals of one roll call as `recorded_divergence`
 /// ballots. `classified` is the shared pass over `detalhe` (blocks.rs);
 /// `roll_call_has_nominal_list` guards A4 §6: a roll call that published a
-/// full nominal list never also gets divergence rows — the same deputy must
-/// not be counted twice.
+/// full nominal list never also gets divergence rows — the same deputy
+/// must not be counted twice.
 pub(super) fn diverger_rows(
     roll_call_id: &str,
     legislature_id: &str,
@@ -48,51 +48,70 @@ pub(super) fn diverger_rows(
     if roll_call_has_nominal_list {
         return;
     }
-    let persons: Vec<&Item> = classified
-        .items
-        .iter()
-        .filter(|i| matches!(i, Item::Person { .. }))
-        .collect();
+    let persons: Vec<&Item> = classified.items.iter().filter(|i| matches!(i, Item::Person { .. })).collect();
     // Every name printed with more than one distinct state in one roll call
     // is a source anomaly: skip ALL its occurrences, never last-write-wins
     // (A4 §1 `duplicate_deputy_name`).
     let disputed = disputed_names(&persons);
     for item in persons {
-        let Item::Person { label, printed, name, acronym } = item else { continue };
-        if disputed.contains(&norm_key(name)) {
-            telemetry.skip(SkipTelemetry::DUPLICATE_NAME, printed);
-            continue;
-        }
-        if is_non_person_label(label) {
-            telemetry.skip(SkipTelemetry::NON_PERSON_LABEL, printed);
-            continue;
-        }
-        match index.resolve(legislature_id, name, acronym) {
-            Resolution::Unique { candidate, key } => rows.ballots.push(VoteRecord {
-                votacao_id: roll_call_id.to_string(),
-                deputado_id: candidate.deputy_id,
-                vote: VoteKind::from_raw(label).0,
-                raw_vote: VoteKind::from_raw(label).1,
-                party_acronym: Some(acronym.clone()),
-                vote_source: BallotSource::RecordedDivergence,
-                provenance: Some(provenance_of(printed, label)),
-                name_key: key,
-            }),
-            Resolution::Unknown => telemetry.skip(SkipTelemetry::UNKNOWN_DEPUTY, printed),
-            Resolution::Ambiguous => telemetry.skip(SkipTelemetry::AMBIGUOUS_NAME, printed),
-            Resolution::PartyMismatch => telemetry.skip(SkipTelemetry::PARTY_MISMATCH, printed),
-            // A4.1 1c.3: both spellings resolve to different people; the
-            // ids go into the example fragment for the gap report.
-            Resolution::Conflicting { full_id, short_id } => telemetry.skip(
-                SkipTelemetry::CONFLICTING_NAME_KEY,
-                &format!("{printed} -> full {full_id} vs short {short_id}"),
-            ),
-        }
+        publish_person(roll_call_id, legislature_id, item, &disputed, index, rows);
     }
 }
 
-/// The name key is recorded per row (A4.1); `NameKey::Full` is the default
-/// so a roll-call ballot (cad ids, no name lookup) never misstates a match.
+/// One printed person item: anomaly guards first, then the identity
+/// lookup, then the row (or the counted skip).
+fn publish_person(
+    roll_call_id: &str,
+    legislature_id: &str,
+    item: &Item,
+    disputed: &std::collections::HashSet<String>,
+    index: &DeputyIndex,
+    rows: &mut InitiativeRows,
+) {
+    let Item::Person { label, printed, name, acronym } = item else { return };
+    if disputed.contains(&norm_key(name)) {
+        return rows.telemetry.skip(SkipTelemetry::DUPLICATE_NAME, printed);
+    }
+    if is_non_person_label(label) {
+        return rows.telemetry.skip(SkipTelemetry::NON_PERSON_LABEL, printed);
+    }
+    let resolution = index.resolve(legislature_id, name, acronym);
+    apply_resolution(roll_call_id, label, printed, acronym, resolution, rows);
+}
+
+/// The row-or-skip decision for one identity resolution. A wrong match
+/// attributes a political vote to the wrong person, strictly worse than a
+/// skip: only `Unique` ever writes a row (NFR-3, NFR-11).
+fn apply_resolution(
+    roll_call_id: &str,
+    label: &str,
+    printed: &str,
+    acronym: &str,
+    resolution: Resolution,
+    rows: &mut InitiativeRows,
+) {
+    match resolution {
+        Resolution::Unique { candidate, key } => rows.ballots.push(VoteRecord {
+            votacao_id: roll_call_id.to_string(),
+            deputado_id: candidate.deputy_id,
+            vote: VoteKind::from_raw(label).0,
+            raw_vote: VoteKind::from_raw(label).1,
+            party_acronym: Some(acronym.to_string()),
+            vote_source: BallotSource::RecordedDivergence,
+            provenance: Some(provenance_of(printed, label)),
+            name_key: key,
+        }),
+        Resolution::Unknown => rows.telemetry.skip(SkipTelemetry::UNKNOWN_DEPUTY, printed),
+        Resolution::Ambiguous => rows.telemetry.skip(SkipTelemetry::AMBIGUOUS_NAME, printed),
+        Resolution::PartyMismatch => rows.telemetry.skip(SkipTelemetry::PARTY_MISMATCH, printed),
+        // A4.1 1c.3: both spellings resolve to different people; the
+        // ids go into the example fragment for the gap report.
+        Resolution::Conflicting { full_id, short_id } => rows.telemetry.skip(
+            SkipTelemetry::CONFLICTING_NAME_KEY,
+            &format!("{printed} -> full {full_id} vs short {short_id}"),
+        ),
+    }
+}
 
 /// The provenance sentence: the printed fragment and the label it appeared
 /// under, verbatim (A4 §4). Everything else about the row is derived.
