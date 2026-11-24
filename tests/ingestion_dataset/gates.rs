@@ -17,10 +17,10 @@ async fn interval_gate_refuses_an_immediate_second_run() {
 #[tokio::test]
 async fn dry_run_reports_without_writing() {
     let Some(pool) = helpers::core_pool("dry").await else { return };
-    let before = count(&pool, "iniciativa").await;
+    let before = count(&pool, "initiatives").await;
     let report = rows::prepared(Dataset::Initiatives, rows::initiatives(true)).replace(&pool, true).await.unwrap();
     assert_eq!(report.rows, 1, "the dry run reports what it would have written");
-    assert_eq!(count(&pool, "iniciativa").await, before, "--dry-run writes nothing");
+    assert_eq!(count(&pool, "initiatives").await, before, "--dry-run writes nothing");
 }
 
 #[tokio::test]

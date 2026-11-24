@@ -40,5 +40,5 @@ async fn row_count_detail_is_written_and_identical_on_rerun() {
     assert!(detail["skip_reasons"].is_object());
     rows::prepared(Dataset::Initiatives, rows::initiatives_diverging()).replace(&pool, false).await.unwrap();
     assert_eq!(detail, helpers::initiatives_detail(&pool).await, "identical re-run, identical detail (AC6)");
-    assert_eq!(count(&pool, "voto").await, 2, "and no ballot row was duplicated (A4 §1)");
+    assert_eq!(count(&pool, "ballots").await, 2, "and no ballot row was duplicated (A4 §1)");
 }

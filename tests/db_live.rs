@@ -70,7 +70,7 @@ async fn vocabulary_checks_reject_bad_rows(pool: &PgPool) {
 
     sqlx::query("INSERT INTO ballots (roll_call_id, deputy_id, vote, raw_vote) VALUES ('v-2','d-x','other','n/i')")
         .execute(pool).await.unwrap();
-    assert_eq!(count(pool, "voto").await, 1);
+    assert_eq!(count(pool, "ballots").await, 1);
 }
 
 async fn fk_violation_surfaces_as_dberror(pool: &PgPool) {
@@ -86,19 +86,19 @@ async fn fk_violation_surfaces_as_dberror(pool: &PgPool) {
 async fn upserts_are_idempotent(pool: &PgPool) {
     let l = Legislature { id: "l-1".into(), number: 17, start_date: "2026-01-01".parse().unwrap(), end_date: None };
     write::upsert_legislature(&*pool, &l).await.unwrap(); // same values, again
-    assert_eq!(count(pool, "legislatura").await, 1);
+    assert_eq!(count(pool, "legislatures").await, 1);
 
     let e = Event { date: None, kind: "Admitido".into(), description: Some("Mesa".into()), ordinal: 1 };
     assert_eq!(write::initiative_event_id("i-1", &e), write::initiative_event_id("i-1", &e), "hash id deterministic");
     write::upsert_event(&*pool, "i-1", &e).await.unwrap();
     write::upsert_event(&*pool, "i-1", &e).await.unwrap();
-    assert_eq!(count(pool, "iniciativa_event").await, 1);
+    assert_eq!(count(pool, "initiative_events").await, 1);
 
     let v = VoteRecord { roll_call_id: "v-1".into(), deputy_id: "d-1".into(),
         vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()), vote_source: ptrack_backend::domain::BallotSource::RollCall, provenance: None, name_key: ptrack_backend::domain::NameKey::Full };
     write::upsert_ballot(&*pool, &v).await.unwrap();
     write::upsert_ballot(&*pool, &v).await.unwrap();
-    assert_eq!(count(pool, "voto").await, 2, "re-inserted identical voto adds nothing");
+    assert_eq!(count(pool, "ballots").await, 2, "re-inserted identical voto adds nothing");
 }
 
 async fn freshness_and_raw_cache(pool: &PgPool) {

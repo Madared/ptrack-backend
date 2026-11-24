@@ -8,7 +8,7 @@ use super::{helpers, scratch::count};
 #[tokio::test]
 async fn identity_columns_hold_only_published_differing_spellings() {
     let Some(pool) = helpers::diverging_pool("ident").await else { return };
-    assert_eq!(count(&pool, "deputado").await, 1, "a detalhe name never creates a deputy (A4 §3)");
+    assert_eq!(count(&pool, "deputies").await, 1, "a detalhe name never creates a deputy (A4 §3)");
     let (equal_keys, short_rows): (i64, i64) = sqlx::query_as(
         "SELECT count(*) FILTER (WHERE short_name_norm IS NOT NULL AND short_name_norm = name_norm),
                 count(*) FILTER (WHERE short_name_norm IS NOT NULL) FROM deputies",
