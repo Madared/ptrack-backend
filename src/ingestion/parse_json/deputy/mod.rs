@@ -38,7 +38,7 @@ pub struct InformacaoBase {
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RawLegislature {
-    /// AR internal id, kept for audit; the row key is the acronym (see `rows`).
+    /// AR internal id, kept for audit; the published acronym is the row key.
     pub id: Maybe,
     /// Roman legislature acronym as published, e.g. `XVII`: the AR's short
     /// spelling of the legislature, and the row key every file family carries
