@@ -1,6 +1,7 @@
 //! Sections 5-7: the raw-cache audit trail (FR-8) with content dedupe and
 //! the fresh-within read-through, the zero-row wipe guard and the
-//! all-or-nothing transaction on an FK failure (FR-14).
+//! all-or-nothing transaction on an FK failure (FR-14) — plus the
+//! capture-time `path=FAKE` redaction at both URL-metadata writers.
 
 use ptrack_backend::db;
 use ptrack_backend::ingestion::{Dataset, IngestError};
@@ -21,6 +22,21 @@ async fn raw_cache_audits_dedupes_and_reuses_fresh_payloads() {
     assert!(fresh.is_some(), "a payload fetched now is reusable (NFR-9)");
     let aged = db::raw_cache::fresh_raw_within(&pool, "iniciativas", Some("XVII"), chrono::Duration::milliseconds(-1), now).await.unwrap();
     assert!(aged.is_none(), "an expired window never reuses");
+}
+
+#[tokio::test]
+async fn capture_time_redaction_fakes_tokens_at_both_db_writers() {
+    let Some(pool) = scratch_pool("redact").await else { return };
+    let live = "https://app.parlamento.pt/webutils/docs/doc.txt?path=ROTATING&fich=IniciativasXVII_json.txt";
+    let faked = "https://app.parlamento.pt/webutils/docs/doc.txt?path=FAKE&fich=IniciativasXVII_json.txt";
+    db::store_raw_fetch(&pool, "iniciativas", Some("XVII"), live, "text/plain", "[{}]").await.unwrap();
+    let stored = db::raw_cache::latest_raw_for_url(&pool, "iniciativas", faked).await.unwrap()
+        .expect("stored under the redacted key");
+    assert_eq!(stored.source_url, faked, "raw_fetch keeps no live token (FR-8)");
+    assert_eq!(stored.payload, "[{}]", "the payload body itself is never redacted");
+    db::upsert_freshness(&pool, "iniciativas", "XVII", live, 1, &serde_json::json!({"x": 1})).await.unwrap();
+    let rows = db::dataset_freshness(&pool).await.unwrap();
+    assert_eq!(rows[0].source_url, faked, "meta serves the redacted source_url (§5.9)");
 }
 
 #[tokio::test]
