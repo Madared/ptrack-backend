@@ -1,7 +1,7 @@
 //! Sections 14-15: the A4.1 identity audit — the index path never inserts
-//! a person, the short-name columns hold only genuinely different
-//! published spellings, and `name_key`/`resolved_by` state on every
-//! diverger row and in the detail object which key matched.
+//! a person, the per-legislature name rows (migration 0061, ruling A6) hold
+//! only genuinely different published spellings, and `name_key`/`resolved_by`
+//! state on every diverger row and in the detail object which key matched.
 
 use super::{helpers, scratch::count};
 
@@ -10,14 +10,14 @@ async fn identity_columns_hold_only_published_differing_spellings() {
     let Some(pool) = helpers::diverging_pool("ident").await else { return };
     assert_eq!(count(&pool, "deputies").await, 1, "a detalhe name never creates a deputy (A4 §3)");
     let (equal_keys, short_rows): (i64, i64) = sqlx::query_as(
-        "SELECT count(*) FILTER (WHERE short_name_norm IS NOT NULL AND short_name_norm = name_norm),
-                count(*) FILTER (WHERE short_name_norm IS NOT NULL) FROM deputies",
+        "SELECT count(*) FILTER (WHERE n.short_name_norm = d.name_norm), count(*)
+         FROM deputy_parliamentary_names n JOIN deputies d ON d.id = n.deputy_id",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(equal_keys, 0, "an equal spelling is never stored (A4.1 1b)");
-    assert_eq!(short_rows, 1, "the published short name is stored");
+    assert_eq!(equal_keys, 0, "an equal spelling is never stored (A4.1 1b, A6 R2.4)");
+    assert_eq!(short_rows, 1, "the published short name is stored for its own era");
     let (key,): (String,) = sqlx::query_as(
         "SELECT name_key FROM ballots WHERE roll_call_id = '190004' AND deputy_id = 'd-1'",
     )

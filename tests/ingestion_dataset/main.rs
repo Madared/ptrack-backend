@@ -16,6 +16,8 @@ mod divergence;
 mod gates;
 mod helpers;
 mod identity;
+mod names;
 mod replaces;
+mod rosters;
 mod rows;
 mod scratch;

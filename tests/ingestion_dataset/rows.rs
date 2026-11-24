@@ -46,6 +46,7 @@ pub fn deputies() -> ingest::DatasetRows {
     ingest::DatasetRows::Deputies(ingest::DeputiesRows {
         deputies: vec![ingest::DeputyRow {
             person: Deputy { id: "d-1".into(), name: "Maria Silva".into() },
+            legislature_id: "XVII".into(),
             source_url: Some(PAGE.into()),
             short_name: Some("Maria Almeida Silva".into()),
             short_name_source: Some("informacao_base".into()),
