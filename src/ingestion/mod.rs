@@ -1,13 +1,13 @@
 //! `ingestion` bounded context: the only module that talks to the AR open-data
-//! portal (FR-7..FR-9, FR-14, FR-31, NFR-9, NFR-12). Never imported by `api/`
-//! and never in the request path (AD-4, NFR-10). Owned by t5 (current
-//! legislature); t6 adds `parse_xml`/`dataset_backfill` beside it.
+//! portal (FR-7..FR-9, FR-14, FR-31, NFR-9, NFR-12). Never imported by `api/`,
+//! never in the request path (AD-4, NFR-10). Owned by t5; t6 adds `parse_xml`
+//! and `dataset_backfill` beside it.
 
 pub mod cache;
 pub mod config;
 pub mod dataset_backfill;
-pub mod deputy_index;
 pub mod dataset_current;
+pub mod deputy_index;
 pub mod discovery;
 pub mod fetch;
 pub mod parse;
@@ -197,4 +197,3 @@ impl From<serde_json::Error> for IngestError {
         IngestError::Parse(e.to_string())
     }
 }
-
