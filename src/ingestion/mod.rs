@@ -5,6 +5,7 @@
 
 pub mod cache;
 pub mod config;
+pub mod dataset_backfill;
 pub mod deputy_index;
 pub mod dataset_current;
 pub mod discovery;
