@@ -99,6 +99,33 @@ Counts for the current legislature, taken from `ingestion_freshness.row_count_de
 > `…/webutils/docs/doc.txt?path=…&fich=IniciativasXVII_json.txt` / `votacao.publication`
 > (137 non-NULL gazette references). The key names are the A4 §5 English set (A5 D2).
 
+## t6 backfill census — per-legislature rows (live runs, 2026-11-24, read from `ingestion_freshness.row_count_detail`, never hand-written)
+
+| Legislature | carrier (discovered) | initiative | roll_call | ballot_roll_call | ballot_recorded_divergence | resolved_by | divergence_skipped | party_block_vote | initiative_event |
+|---|---|---|---|---|---|---|---|---|---|
+| XVII (current) | `…/doc.txt?path=…&fich=IniciativasXVII_json.txt` | 2 367 | 2 339 | 0 | 142 | full_name 0, parliamentary_name 142 | 0 | 19 973 | 16 885 |
+| XVI | `…/doc.xml?path=…&fich=IniciativasXVI.xml` | 1 548 | 1 436 | 0 | 490 | full_name 4, parliamentary_name 486 | 0 | 10 058 | 12 874 |
+
+XVI is the live proof of the XML carrier end-to-end: same five-value vocabulary, same block-label
+warnings (`a favor`, `ausencia` — open item 1 applies identically to both carriers), `ballot_roll_call 0`
+(no invented ballots), divergers through the same two-key resolution. One legislature per run (AD-12).
+The XVII roll-call count moved 2 337 → 2 339 between the 2026-11-23 and 2026-11-24 fetches — the
+export itself changed, not the parser.
+
+**Carrier source change, measured 2026-11-24:** the AR now publishes the *current* XVII Iniciativas
+export as an XML document too — the folder lists an `IniciativasXVII.xml` anchor next to the
+`IniciativasXVII_json.txt` one (the JSON link still serves JSON; the wire — field spellings,
+`detalhe` shape, diverger blocks — is the same in both). `parse::sniff` decides the mapper from the
+body, never the file name (FR-9), so either carrier can serve any run; live equivalence was proven
+by running XVII through both links back-to-back: identical 2 367 rows, identical roll-call/party-block
+counts, and identical diverger telemetry (139 + 3 unknown_deputy while the deputies table held the
+XVI-era short-name spelling; 142/142 after the current roster republished). One consequence recorded:
+`deputies.short_name_norm` is one row per person, so a historical backfill republishes historical
+spellings — the current-legislature cadence (deputados before iniciativas in the same run) keeps the
+current spelling authoritative; a bare `--dataset iniciativas` run right after a backfill of another
+legislature can resolve a few names by the historical spelling (measured 3 of 142, skipped loudly,
+never guessed — A4.1 1a's escalation note applies to any per-legislature identity work).
+
 ## Consequences for v0 (all contract-conformant, no fake data)
 
 | Surface | Behaviour today | Why |
