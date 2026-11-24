@@ -1,0 +1,131 @@
+[
+  {
+    "IniId": "900001",
+    "IniLeg": "XVII",
+    "IniNr": "12",
+    "IniTitulo": "Aprova medidas de proteção dos consumidores em contratos de serviços digitais",
+    "IniDescTipo": "Projeto de Lei",
+    "IniTipo": "P",
+    "IniEpigrafe": null,
+    "IniObs": null,
+    "IniSel": "1",
+    "IniTextoSubst": "NAO",
+    "DataInicioleg": "2025-06-03",
+    "DataFimleg": "2026-09-15",
+    "IniAnexos": null,
+    "IniciativasEuropeias": null,
+    "IniAutorDeputados": [
+      { "GP": "PS", "idCadastro": "950001", "nome": "Maria Silva" },
+      { "GP": "PS", "idCadastro": "950002", "nome": "João Neves" }
+    ],
+    "IniAutorGruposParlamentares": [ { "GP": "PS" } ],
+    "IniAutorOutros": null,
+    "Links": [
+      {
+        "DataDocumento": "2026-03-10",
+        "TipoDocumento": null,
+        "TituloDocumento": "Iniciativa",
+        "URL": "https://www.parlamento.pt/ActividadeParlamentar/Paginas/DetalheIniciativa.aspx?BID=900001"
+      }
+    ],
+    "Peticoes": null,
+    "PropostasAlteracao": null,
+    "IniEventos": [
+      {
+        "ActId": null,
+        "CodigoFase": "10",
+        "DataFase": "2026-02-03",
+        "EvtId": "1",
+        "Fase": "Entrada",
+        "ObsFase": null,
+        "Comissao": null,
+        "PublicacaoFase": null,
+        "Votacao": null,
+        "RecursoGP": null,
+        "NewUpstreamKey": { "ignored": true }
+      },
+      {
+        "ActId": "711",
+        "CodigoFase": "250",
+        "DataFase": "2026-03-10",
+        "EvtId": "13",
+        "Fase": "Votação na generalidade",
+        "ObsFase": "Requerimento de baixa à comissão sem votação",
+        "Votacao": [
+          {
+            "id": "190001",
+            "data": "2026-03-10",
+            "descricao": "Votação na generalidade do Projeto de Lei n.º 12/XVII",
+            "detalhe": "A Favor: <I>PS</I>, <I> PSD</I>, <I> IL</I><BR>Contra:<I>PCP</I>, <I> BE</I><BR>Abstenção: <I>CDS-PP</I>",
+            "resultado": "Aprovado",
+            "reuniao": "27",
+            "tipoReuniao": "RP",
+            "unanime": null,
+            "ausencias": [ "JPP" ],
+            "publicacao": [
+              {
+                "pubTipo": "DAR I série",
+                "pubNr": "48",
+                "pubdt": "2026-03-10",
+                "pubLeg": "XVII",
+                "pag": [ "12-34" ],
+                "URLDiario": "https://debates.parlamento.pt/catalogo/r3/dar/01/17/01/048/2026-03-10/12?pgs=12-34&org=PLC"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "CodigoFase": "999",
+        "DataFase": "—",
+        "EvtId": "64",
+        "Fase": "Publicação",
+        "ObsFase": null,
+        "Votacao": null
+      }
+    ]
+  },
+  {
+    "IniId": "900002",
+    "IniLeg": "XVII",
+    "IniNr": "7",
+    "iniTitulo": "Recomenda ao Governo a atualização do parque escolar (camelCase key drift)",
+    "IniDescTipo": "Projeto de Resolução",
+    "IniTipo": "R",
+    "DataInicioleg": "2025-06-03",
+    "IniAutorOutros": { "sigla": "V", "nome": "Governo", "iniAutorComissao": null },
+    "Links": null,
+    "IniEventos": [
+      {
+        "CodigoFase": "250",
+        "DataFase": "2026-05-08",
+        "Fase": "Votação final global",
+        "Votacao": [
+          {
+            "Id": "190002",
+            "Data": "2026-05-08",
+            "Descricao": "Votação final global",
+            "Detalhe": "A Favor: <I>PSD</I>, <I> CH</I><BR>Ausência: <I>PS</I>",
+            "Resultado": "Rejeitado",
+            "Reuniao": "87",
+            "TipoReuniao": "RP",
+            "Unanime": "unanime",
+            "Ausencias": null,
+            "Publicacao": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "IniId": "900003",
+    "IniLeg": "XVII",
+    "IniNr": "3",
+    "IniTitulo": null,
+    "IniEpigrafe": null,
+    "IniDescTipo": "Proposta de Lei",
+    "IniEventos": [
+      { "DataFase": "2025-07-03", "Fase": "Anúncio", "Votacao": null }
+    ]
+  }
+]

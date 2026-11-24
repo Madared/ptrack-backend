@@ -1,0 +1,52 @@
+[
+  {
+    "CadId": 950001,
+    "CadNomeCompleto": "Maria Almeida Silva",
+    "CadDtNascimento": "1980-04-17",
+    "CadProfissao": "Jurista",
+    "CadSexo": "F",
+    "CadTitulos": null,
+    "CadHabilitacoes": [ { "habDes": "Licenciatura em Direito" } ],
+    "CadCargosFuncoes": null,
+    "CadCondecoracoes": null,
+    "CadObrasPublicadas": null,
+    "CadDeputadoLegis": [
+      {
+        "LegDes": "XVII",
+        "CeDes": "Lisboa",
+        "GpDes": "Partido Socialista",
+        "GpSigla": "PS",
+        "ParDes": "Partido Socialista",
+        "ParSigla": "PS",
+        "DepNomeParlamentar": "Maria Silva",
+        "IndData": null,
+        "IndDes": null
+      }
+    ],
+    "CadActividadeOrgaos": {
+      "actividadeCom": [
+        { "orgId": 8001, "orgSigla": "CAJ", "orgDes": "Comissão de Assuntos Jurídicos", "legDes": "XVII", "timDes": "Efetivo", "cargoDes": null }
+      ]
+    }
+  },
+  {
+    "CadId": 950003,
+    "CadNomeCompleto": "Ana Paula Costa",
+    "CadDeputadoLegis": [
+      { "LegDes": "XVII", "CeDes": "—", "GpSigla": "CDS-PP", "ParSigla": "CDS-PP", "DepNomeParlamentar": "Ana Costa" },
+      { "LegDes": "XVI", "CeDes": "Lisboa", "GpSigla": "CDS-PP", "ParSigla": "CDS-PP" }
+    ]
+  },
+  {
+    "CadId": 950007,
+    "CadNomeCompleto": "Helena Matos",
+    "CadDeputadoLegis": []
+  },
+  {
+    "CadId": 950008,
+    "CadNomeCompleto": "Carlos Vieira",
+    "CadDeputadoLegis": [
+      { "LegDes": "XVII", "CeDes": "Coimbra", "GpSigla": "PCP", "ParSigla": "PCP" }
+    ]
+  }
+]

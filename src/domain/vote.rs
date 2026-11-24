@@ -90,4 +90,58 @@ pub struct VoteRecord {
     pub raw_vote: Option<String>,
     /// Party affiliation at vote time (acronym, may drift from the mandate).
     pub party_acronym: Option<String>,
+    /// Which carrier stated this ballot (tech-lead A4, internal column
+    /// `vote_source`; the legacy t1 field name is referenced as-is).
+    pub vote_source: BallotSource,
+    /// Verbatim printed fragment for a recorded divergence (A4, internal);
+    /// always `None` for a `roll_call` ballot.
+    pub provenance: Option<String>,
+    /// Which name key resolved a recorded diverger (tech-lead A4.1, internal
+    /// column `name_key`); `full_name` on every other row.
+    pub name_key: NameKey,
+}
+
+/// How a `ballots` row became an official record (tech-lead A4). Internal
+/// (FR-10, AD-3): no `api/` surface selects it; t8 and the gap report read it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BallotSource {
+    /// A payload published a full named ballot list (`DetalheVotacao`).
+    RollCall,
+    /// An individual the AR explicitly named in a roll call's `detalhe` as
+    /// voting apart from their group. Never derived from a group tally.
+    RecordedDivergence,
+}
+
+impl BallotSource {
+    /// The stored spelling of this source (migration 0051 CHECK vocabulary).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            BallotSource::RollCall => "roll_call",
+            BallotSource::RecordedDivergence => "recorded_divergence",
+        }
+    }
+}
+
+/// Which published name key resolved a deputy-level row (tech-lead A4.1).
+/// A parliamentary-name match is a weaker key than a full-name match, so
+/// every divergence row states which one hit (internal, FR-10; migration
+/// 0052 CHECK vocabulary).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub enum NameKey {
+    /// Matched `deputado.name_norm` (the official full name).
+    #[default]
+    Full,
+    /// Matched `deputado.short_name_norm` (the published parliamentary name,
+    /// A4.1 ruling 1c: accepted only with acronym agreement).
+    Parliamentary,
+}
+
+impl NameKey {
+    /// The stored spelling (migration 0052 CHECK vocabulary).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            NameKey::Full => "full_name",
+            NameKey::Parliamentary => "parliamentary_name",
+        }
+    }
 }

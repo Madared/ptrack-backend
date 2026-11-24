@@ -44,8 +44,10 @@ async fn seed(pool: &PgPool) {
 
 async fn migrations_are_applied_once(pool: &PgPool) {
     db::run_migrations(pool).await.unwrap();
+    let after_first = count(pool, "_sqlx_migrations").await;
     db::run_migrations(pool).await.unwrap(); // re-run: no-op
-    assert_eq!(count(pool, "_sqlx_migrations").await, 2, "exactly 0001+0002 after double boot");
+    assert_eq!(count(pool, "_sqlx_migrations").await, after_first, "re-running applies nothing new");
+    assert!(after_first >= 2, "t1's 0001+0002 are present (later items append more: t5 adds 0050)");
 }
 
 async fn empty_freshness_is_none(pool: &PgPool) {
@@ -77,13 +79,13 @@ async fn fk_violation_surfaces_as_dberror(pool: &PgPool) {
         party: Some(PartyRef { id: "nope".into(), acronym: "N".into() }),
         constituency: None, legislatura_id: "l-1".into(),
     };
-    let err = write::upsert_mandato(&*pool, &m).await.unwrap_err();
+    let err = write::upsert_mandate(&*pool, &m).await.unwrap_err();
     assert!(matches!(err, db::DbError::Sqlx(sqlx::Error::Database(_))), "FK reject => DbError: {err}");
 }
 
 async fn upserts_are_idempotent(pool: &PgPool) {
     let l = Legislatura { id: "l-1".into(), number: 17, start_date: "2026-01-01".parse().unwrap(), end_date: None };
-    write::upsert_legislatura(&*pool, &l).await.unwrap(); // same values, again
+    write::upsert_legislature(&*pool, &l).await.unwrap(); // same values, again
     assert_eq!(count(pool, "legislatura").await, 1);
 
     let e = Event { date: None, kind: "Admitido".into(), description: Some("Mesa".into()), ordinal: 1 };
@@ -93,16 +95,16 @@ async fn upserts_are_idempotent(pool: &PgPool) {
     assert_eq!(count(pool, "iniciativa_event").await, 1);
 
     let v = VoteRecord { votacao_id: "v-1".into(), deputado_id: "d-1".into(),
-        vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()) };
-    write::upsert_voto(&*pool, &v).await.unwrap();
-    write::upsert_voto(&*pool, &v).await.unwrap();
+        vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()), vote_source: ptrack_backend::domain::BallotSource::RollCall, provenance: None, name_key: ptrack_backend::domain::NameKey::Full };
+    write::upsert_ballot(&*pool, &v).await.unwrap();
+    write::upsert_ballot(&*pool, &v).await.unwrap();
     assert_eq!(count(pool, "voto").await, 2, "re-inserted identical voto adds nothing");
 }
 
 async fn freshness_and_raw_cache(pool: &PgPool) {
     let src = "https://www.parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx";
-    db::upsert_freshness(pool, "deputados", "l-1", src, 230).await.unwrap();
-    db::upsert_freshness(pool, "deputados", "l-1", src, 231).await.unwrap(); // advances, never duplicates
+    db::upsert_freshness(pool, "deputados", "l-1", src, 230, &serde_json::json!({"deputado": 230})).await.unwrap();
+    db::upsert_freshness(pool, "deputados", "l-1", src, 231, &serde_json::json!({"deputado": 231})).await.unwrap(); // advances, never duplicates
     assert_eq!(count(pool, "ingestion_freshness").await, 1);
     assert!(db::data_as_of(pool).await.unwrap().is_some());
     let rows = db::dataset_freshness(pool).await.unwrap();

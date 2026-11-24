@@ -1,0 +1,98 @@
+[
+  {
+    "IniId": "900003",
+    "IniLeg": "XVII",
+    "IniNr": "31",
+    "IniTitulo": "Divergence-only roll call, shape copied verbatim from the live XVII export",
+    "IniDescTipo": "Projeto de Lei",
+    "IniTipo": "PJL",
+    "DataInicioleg": "2025-06-03",
+    "IniAutorDeputados": null,
+    "Links": null,
+    "IniEventos": [
+      {
+        "CodigoFase": "250",
+        "DataFase": "2026-03-10",
+        "EvtId": "13",
+        "Fase": "Votação na generalidade",
+        "Votacao": [
+          {
+            "id": "190005",
+            "data": "2026-03-10",
+            "descricao": "Votação na generalidade",
+            "detalhe": "A Favor: <I>86-PSD</I>, <I>CH</I>, <I>Rui Rocha (IL)</I><BR>Contra:<I>PS</I>, <I>Pedro Vaz (PS)</I><BR>Abstenção: <I>CDS-PP</I>",
+            "resultado": "Aprovado",
+            "reuniao": "27",
+            "tipoReuniao": "RP",
+            "unanime": null,
+            "ausencias": [ "JPP" ],
+            "publicacao": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "IniId": "900004",
+    "IniLeg": "XVII",
+    "IniNr": "32",
+    "IniTitulo": "Full nominal roll call: the DetalheVotacao shape the rare complete exports carry",
+    "IniDescTipo": "Projeto de Resolução",
+    "IniTipo": "R",
+    "DataInicioleg": "2025-06-03",
+    "Links": null,
+    "IniEventos": [
+      {
+        "CodigoFase": "250",
+        "DataFase": "2026-04-02",
+        "Fase": "Votação final global",
+        "Votacao": [
+          {
+            "id": "190006",
+            "data": "2026-04-02",
+            "descricao": "Votação final global",
+            "detalhe": "A Favor: <I>2-PS</I>, <I>Maria Silva (PS)</I><BR>Contra: <I>BE</I>",
+            "resultado": "Aprovado",
+            "unanime": "unanime",
+            "DetalheVotacao": [
+              { "CadId": 950001, "Nome": "Maria Silva", "Sigla": "PS", "Voto": "Favorável" },
+              { "CadId": 950002, "Nome": "João Neves", "Sigla": "PS", "Voto": "Favorável" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "IniId": "900005",
+    "IniLeg": "XVII",
+    "IniNr": "33",
+    "IniTitulo": "Deliberately malformed detalhe: unbalanced tag, mojibake, no-label line, bare count",
+    "IniDescTipo": "Projeto de Lei",
+    "IniTipo": "PJL",
+    "DataInicioleg": "2025-06-03",
+    "Links": null,
+    "IniEventos": [
+      {
+        "DataFase": "2026-05-08",
+        "Fase": "Votação na especialidade",
+        "Votacao": [
+          {
+            "id": "190007",
+            "data": "2026-05-08",
+            "descricao": "Votação na especialidade",
+            "detalhe": "A Favor: 212<BR>Contra: <I>PSD",
+            "resultado": "Rejeitado"
+          },
+          {
+            "id": "190008",
+            "data": "2026-05-08",
+            "descricao": "Requerimento",
+            "detalhe": "Deputados presentes: <I>Maria Silva (PS)</I><BR>Preside: <I>António Silva (PS)</I><BR>Contra: JosÃ© Silva (PS), (PSD/PS), Pedro Pintor (Nowhere), Ana Costa (BE)",
+            "resultado": "Aprovado"
+          }
+        ]
+      }
+    ]
+  }
+]

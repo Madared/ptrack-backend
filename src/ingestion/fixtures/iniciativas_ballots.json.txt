@@ -1,0 +1,39 @@
+[
+  {
+    "IniId": "900001",
+    "iniTitulo": "Payload that states deputy-level ballots, exactly as some exports do",
+    "IniDescTipo": "Projeto de Lei",
+    "IniNr": "44",
+    "IniLeg": "XVII",
+    "DataInicioleg": "2025-06-03",
+    "IniAutorDeputados": [ { "GP": "PS", "idCadastro": "950001", "nome": "Maria Silva" } ],
+    "Links": null,
+    "IniEventos": [
+      {
+        "DataFase": "2026-04-02",
+        "Fase": "Votação na especialidade",
+        "Votacao": [
+          {
+            "id": "190003",
+            "data": "2026-04-02",
+            "descricao": "Votação do artigo 4.º",
+            "detalhe": "A Favor: <I>PS</I><BR>Contra: <I>BE</I>",
+            "resultado": "Aprovado",
+            "reuniao": "41",
+            "tipoReuniao": "RP",
+            "unanime": null,
+            "ausencias": null,
+            "publicacao": null,
+            "DetalheVotacao": [
+              { "CadId": 950001, "Nome": "Maria Silva", "Sigla": "PS", "Voto": "Favorável" },
+              { "CadId": 950002, "Nome": "João Neves", "Sigla": "PS", "Voto": "Abstenção" },
+              { "CadId": 950003, "Nome": "Ana Costa", "Sigla": "BE", "Voto": "contra" },
+              { "CadId": 950004, "Nome": "Pedro Dias", "Sigla": "BE", "Voto": "n/i" },
+              { "Nome": "Deputado sem id de cadastro", "Sigla": "IL", "Voto": "Favorável" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

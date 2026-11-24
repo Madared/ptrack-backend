@@ -2,6 +2,9 @@
 name = "ptrack-backend"
 version = "0.1.0"
 edition = "2024"
+# t5 adds a second binary (src/bin/ingest.rs): the API server stays the
+# default so `cargo run` keeps meaning "serve".
+default-run = "ptrack-backend"
 
 [dependencies]
 axum = "0.8.9"
@@ -13,6 +16,7 @@ tower-http = { version = "0.6", features = ["cors"] }
 chrono = { version = "0.4", features = ["serde"] }
 unicode-normalization = "0.1"
 sha2 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "charset"] }
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }

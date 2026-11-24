@@ -1,0 +1,46 @@
+//! Sections 5-7: the raw-cache audit trail (FR-8) with content dedupe and
+//! the fresh-within read-through, the zero-row wipe guard and the
+//! all-or-nothing transaction on an FK failure (FR-14).
+
+use ptrack_backend::db;
+use ptrack_backend::ingestion::{Dataset, IngestError};
+
+use super::{helpers, rows, scratch::EXPORT, scratch::count, scratch::scratch_pool};
+
+#[tokio::test]
+async fn raw_cache_audits_dedupes_and_reuses_fresh_payloads() {
+    let Some(pool) = scratch_pool("cache").await else { return };
+    let body = "[{\"IniId\":\"900001\"}]";
+    assert!(db::store_raw_fetch(&pool, "iniciativas", Some("XVII"), EXPORT, "text/plain", body).await.unwrap().is_some());
+    assert!(db::store_raw_fetch(&pool, "iniciativas", Some("XVII"), EXPORT, "text/plain", body).await.unwrap().is_none());
+    assert_eq!(count(&pool, "raw_fetch").await, 1, "dedupe on (source_url, sha256)");
+    let cached = db::raw_cache::latest_raw_for_url(&pool, "iniciativas", EXPORT).await.unwrap().expect("row");
+    assert_eq!(cached.source_url, EXPORT, "source_url is auditable by hand (FR-8)");
+    let now = chrono::Utc::now();
+    let fresh = db::raw_cache::fresh_raw_within(&pool, "iniciativas", Some("XVII"), chrono::Duration::hours(24), now).await.unwrap();
+    assert!(fresh.is_some(), "a payload fetched now is reusable (NFR-9)");
+    let aged = db::raw_cache::fresh_raw_within(&pool, "iniciativas", Some("XVII"), chrono::Duration::milliseconds(-1), now).await.unwrap();
+    assert!(aged.is_none(), "an expired window never reuses");
+}
+
+#[tokio::test]
+async fn wipe_guard_refuses_a_zero_row_replace_of_live_data() {
+    let Some(pool) = helpers::core_pool("wipe").await else { return };
+    let empty = rows::prepared(Dataset::Initiatives, rows::initiatives_empty());
+    let err = match empty.guard_wipe(&pool).await {
+        Err(err) => err,
+        Ok(()) => panic!("the wipe guard must refuse"),
+    };
+    assert!(matches!(err, IngestError::ZeroRows(_)), "{err}");
+    assert_eq!(count(&pool, "iniciativa").await, 1, "the served snapshot is untouched");
+}
+
+#[tokio::test]
+async fn one_fk_failure_rolls_back_the_whole_replace() {
+    let Some(pool) = helpers::ballots_pool("allorno").await else { return };
+    let dangling = rows::initiatives_dangling();
+    assert!(rows::prepared(Dataset::Initiatives, dangling).replace(&pool, false).await.is_err());
+    assert_eq!(count(&pool, "iniciativa").await, 1, "no partial replace");
+    assert_eq!(count(&pool, "voto").await, 1, "the failed ballot was rolled back");
+    assert_eq!(count(&pool, "votacao").await, 1);
+}

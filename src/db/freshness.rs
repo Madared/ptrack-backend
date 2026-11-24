@@ -1,7 +1,9 @@
 //! FR-31 freshness: `ingestion_freshness` upsert/read (tech-lead decision 4).
-//! Owned by t1; t5 calls `upsert_freshness` inside the data-replace transaction.
+//! t1 declared the table and the pool-based readers; t5 finishes the writer so
+//! it runs inside the dataset transaction (FR-14: data and freshness commit
+//! together) and adds the NFR-9 run-interval read.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use sqlx::PgPool;
 
 use crate::db::DbError;
@@ -19,28 +21,55 @@ pub struct DatasetFreshness {
 
 /// Record one successful dataset replace for `(dataset, legislature_id)`.
 ///
-/// `row_count` is informational; the timestamp is DB-generated (`now()`) so
-/// writer clocks cannot skew freshness.
-pub async fn upsert_freshness(
-    pool: &PgPool,
+/// `row_count` is the PRIMARY-entity count (A4 §5, unchanged meaning); the
+/// timestamp is DB-generated (`now()`) so writer clocks cannot skew
+/// freshness. `row_count_detail` is the A4 granularity object (jsonb),
+/// written in the SAME statement, hence the same transaction (FR-14). Takes
+/// any executor: pass the open transaction so freshness commits with the
+/// data.
+pub async fn upsert_freshness<'e>(
+    tx: impl sqlx::PgExecutor<'e>,
     dataset: &str,
     legislature_id: &str,
     source_url: &str,
     row_count: i32,
+    row_count_detail: &serde_json::Value,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO ingestion_freshness (dataset, legislature_id, last_success_at, source_url, row_count)
-         VALUES ($1, $2, now(), $3, $4)
+        "INSERT INTO ingestion_freshness (dataset, legislature_id, last_success_at, source_url,
+                                         row_count, row_count_detail)
+         VALUES ($1, $2, now(), $3, $4, $5)
          ON CONFLICT (dataset, legislature_id)
-         DO UPDATE SET last_success_at = now(), source_url = $3, row_count = $4",
+         DO UPDATE SET last_success_at = now(), source_url = $3, row_count = $4,
+                       row_count_detail = $5",
     )
     .bind(dataset)
     .bind(legislature_id)
     .bind(source_url)
     .bind(row_count)
-    .execute(pool)
+    .bind(row_count_detail)
+    .execute(tx)
     .await?;
     Ok(())
+}
+
+/// The A4/A4.1 identity source: both published spellings of every name of
+/// one mandate-bearing deputy with its group acronym, from ONE query
+/// (NFR-8: the divergence parser never hits the database per name).
+/// `deputado ⋈ mandato ⋈ partido`; the legacy t1 table and column names are
+/// referenced as-is until the t1b sweep renames them.
+pub async fn deputy_index_rows(pool: &PgPool) -> Result<Vec<crate::db::ingest::DeputyIndexRow>, DbError> {
+    let rows = sqlx::query_as::<_, crate::db::ingest::DeputyIndexRow>(
+        "SELECT m.legislatura_id AS legislature_id, d.name_norm, d.short_name_norm, p.acronym,
+                d.id AS deputy_id
+         FROM deputado d
+         JOIN mandato m ON m.deputado_id = d.id
+         LEFT JOIN partido p ON p.id = m.partido_id
+         ORDER BY d.id",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
 }
 
 /// `meta.attribution.data_as_of`: the most recent successful ingestion of
@@ -65,4 +94,57 @@ pub async fn dataset_freshness(pool: &PgPool) -> Result<Vec<DatasetFreshness>, D
     .fetch_all(pool)
     .await?;
     Ok(rows)
+}
+
+/// NFR-9 run gate: the most recent success of one dataset, if any.
+///
+/// `Ok(None)` means the dataset has never been ingested, so a run is always
+/// allowed; the caller compares the rest against
+/// `PTRACK_INGEST_MIN_INTERVAL_HOURS`.
+pub async fn last_success_at(
+    pool: &PgPool,
+    dataset: &str,
+) -> Result<Option<DateTime<Utc>>, DbError> {
+    let row: (Option<DateTime<Utc>>,) = sqlx::query_as(
+        "SELECT MAX(last_success_at) FROM ingestion_freshness WHERE dataset = $1",
+    )
+    .bind(dataset)
+    .fetch_one(pool)
+    .await?;
+    Ok(row.0)
+}
+
+/// True when the dataset succeeded less than `min_interval` ago (NFR-9):
+/// refuse the run and perform no HTTP fetch at all. Pure, unit-tested.
+pub fn interval_blocks(last: Option<DateTime<Utc>>, now: DateTime<Utc>, min: Duration) -> bool {
+    match last {
+        Some(at) => now - at < min,
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(secs: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, 0).expect("valid ts")
+    }
+
+    #[test]
+    fn never_ingested_dataset_is_never_blocked() {
+        assert!(!interval_blocks(None, at(1_000_000), Duration::hours(24)));
+    }
+
+    #[test]
+    fn success_inside_the_interval_blocks_a_rerun() {
+        let now = at(1_000_000);
+        assert!(interval_blocks(Some(now - Duration::hours(2)), now, Duration::hours(24)));
+    }
+
+    #[test]
+    fn success_outside_the_interval_allows_the_rerun() {
+        let now = at(1_000_000);
+        assert!(!interval_blocks(Some(now - Duration::hours(25)), now, Duration::hours(24)));
+    }
 }
