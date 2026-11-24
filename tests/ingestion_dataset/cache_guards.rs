@@ -3,8 +3,12 @@
 //! all-or-nothing transaction on an FK failure (FR-14) — plus the
 //! capture-time `path=FAKE` redaction at both URL-metadata writers.
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use ptrack_backend::db;
 use ptrack_backend::ingestion::{Dataset, IngestError};
+use ptrack_backend::state::{AppState, SchemaState};
+use tower::ServiceExt;
 
 use super::{helpers, rows, scratch::EXPORT, scratch::count, scratch::scratch_pool};
 
@@ -63,6 +67,32 @@ async fn capture_time_redaction_fakes_tokens_at_both_db_writers() {
     db::upsert_freshness(&pool, "iniciativas", "XVII", live, 1, &serde_json::json!({"x": 1})).await.unwrap();
     let rows = db::dataset_freshness(&pool).await.unwrap();
     assert_eq!(rows[0].source_url, faked, "meta serves the redacted source_url (§5.9)");
+}
+
+/// meta serves ONLY the faked source_url: with a LIVE token seeded through
+/// `upsert_freshness`, the composed router (built exactly as
+/// `golden_response.rs` serves it) must return `datasets[].source_url` in the
+/// `path=FAKE` form — the live token must appear nowhere in the body (§5.9).
+#[tokio::test]
+async fn meta_serves_only_the_faked_source_url() {
+    let Some(pool) = scratch_pool("redact_meta").await else { return };
+    let live = "https://app.parlamento.pt/webutils/docs/doc.xml?path=ROTATING&fich=InformacaoBaseXVII_json.txt";
+    let faked = "https://app.parlamento.pt/webutils/docs/doc.xml?path=FAKE&fich=InformacaoBaseXVII_json.txt";
+    db::upsert_freshness(&pool, "legislaturas", "XVII", live, 1, &serde_json::json!({"x": 1})).await.unwrap();
+    let schema = SchemaState::new();
+    schema.set_ready();
+    let state = AppState { pool, schema };
+    let response = ptrack_backend::api::root_router(state)
+        .oneshot(Request::builder().uri("/api/v1/meta").body(Body::empty()).unwrap())
+        .await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "meta over a ready scratch DB");
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(!bytes.as_ref().windows(8).any(|w| w == b"ROTATING"), "no live token anywhere in the meta body");
+    let datasets = body.pointer("/data/datasets").and_then(serde_json::Value::as_array)
+        .expect("meta carries data.datasets[]");
+    assert_eq!(datasets.len(), 1);
+    assert_eq!(datasets[0]["source_url"], faked, "meta serves the faked source_url (§5.9)");
 }
 
 #[tokio::test]
