@@ -7,6 +7,7 @@ use chrono::{DateTime, Duration, Utc};
 use sqlx::PgPool;
 
 use crate::db::DbError;
+use crate::db::raw_cache::redact_export_url;
 
 /// Per-dataset freshness for `meta.datasets[]` (contract §5.9).
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
@@ -35,6 +36,9 @@ pub async fn upsert_freshness<'e>(
     row_count: i32,
     row_count_detail: &serde_json::Value,
 ) -> Result<(), DbError> {
+    // Capture-time redaction (FR-8 hygiene): `/api/v1/meta` serves this
+    // column, so a live `path=` token must never be stored here.
+    let source_url = redact_export_url(source_url);
     sqlx::query(
         "INSERT INTO ingestion_freshness (dataset, legislature_id, last_success_at, source_url,
                                          row_count, row_count_detail)

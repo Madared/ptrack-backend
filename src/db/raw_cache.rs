@@ -18,7 +18,8 @@ pub struct RawFetch {
     pub dataset: String,
     /// Legislature id when the payload is legislature-scoped.
     pub legislature_id: Option<String>,
-    /// Exact URL the payload came from (FR-7/FR-8).
+    /// Exact URL the payload came from, with the rotating `path=` download
+    /// token faked at capture time (`redact_export_url`, FR-7/FR-8).
     pub source_url: String,
     /// DB-generated fetch time (FR-8).
     pub fetched_at: DateTime<Utc>,
@@ -42,6 +43,23 @@ pub fn content_sha256(payload: &str) -> String {
         .collect()
 }
 
+/// The URL stored as metadata instead of the live one: the portal's rotating
+/// `path=<token>` download parameter of a `doc.txt`/`doc.xml` export is faked
+/// as `path=FAKE` (fixture convention, t1b R10) — capture-time hygiene, FR-8:
+/// a live token is non-deterministic, credential-shaped (NFR-12) and would be
+/// served by `/api/v1/meta`. Pure, idempotent; other URLs pass through unchanged.
+pub(crate) fn redact_export_url(url: &str) -> String {
+    let Some((target, query)) = url.split_once('?') else { return url.to_string() };
+    if !target.ends_with("doc.txt") && !target.ends_with("doc.xml") {
+        return url.to_string();
+    }
+    let segments: Vec<&str> = query
+        .split('&')
+        .map(|segment| if segment.starts_with("path=") { "path=FAKE" } else { segment })
+        .collect();
+    format!("{target}?{}", segments.join("&"))
+}
+
 /// Store a fetched payload; returns the new row id, or `None` when the same
 /// content for the same URL is already cached (content-hash dedupe).
 pub async fn store_raw_fetch(
@@ -52,6 +70,9 @@ pub async fn store_raw_fetch(
     media: &str,
     payload: &str,
 ) -> Result<Option<i64>, DbError> {
+    // Redact before keying: the (source_url, sha256) dedupe key normalizes the
+    // rotating token, so the same bytes under a new token hit the same row.
+    let source_url = redact_export_url(source_url);
     let sha256 = content_sha256(payload);
     let row: Option<(i64,)> = sqlx::query_as(
         "INSERT INTO raw_fetch (dataset, legislature_id, source_url, sha256, media, payload)
@@ -155,4 +176,22 @@ pub async fn prune_raw_cache(pool: &PgPool, keep_days: Option<i32>) -> Result<u6
         .execute(pool)
         .await?;
     Ok(result.rows_affected())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_stored_url_never_carries_a_live_download_token() {
+        let live = "https://app.parlamento.pt/webutils/docs/doc.txt?path=ROTATING&fich=X_json.txt&Inline=true";
+        let faked = "https://app.parlamento.pt/webutils/docs/doc.txt?path=FAKE&fich=X_json.txt&Inline=true";
+        assert_eq!(redact_export_url(live), faked, "token in, FAKE out");
+        assert_eq!(redact_export_url(&faked), faked, "idempotent: a redacted row re-stores unchanged");
+        let xml = "https://app.parlamento.pt/webutils/docs/doc.xml?path=ROTATING&fich=X.xml";
+        assert_eq!(redact_export_url(xml), "https://app.parlamento.pt/webutils/docs/doc.xml?path=FAKE&fich=X.xml");
+        let listing = "https://x.invalid/Cidadania/Paginas/DAIniciativas.aspx?t=AA&Path=BB";
+        assert_eq!(redact_export_url(listing), listing, "listing tokens are out of scope");
+        assert_eq!(redact_export_url("https://x.invalid/plain"), "https://x.invalid/plain");
+    }
 }

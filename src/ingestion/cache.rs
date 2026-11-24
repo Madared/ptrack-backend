@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use chrono::{Duration as Span, Utc};
 use sqlx::PgPool;
 
-use crate::db::raw_cache;
+use crate::db::raw_cache::{self, redact_export_url};
 use crate::ingestion::fetch::{Body, Http};
 use crate::ingestion::{Budget, IngestError, Source, config::Config, config::Retention};
 
@@ -116,7 +116,8 @@ impl Cache {
             self.memo.insert(url.to_string(), hit.clone());
             return Ok(hit);
         }
-        let body = self.http.get(url, budget).await?;
+        let mut body = self.http.get(url, budget).await?;
+        body.url = redact_export_url(&body.url); // capture-time: live tokens never stored or served
         // Stored before parsing: a payload that fails to parse stays auditable
         // (FR-8), and the export URL of a failed run is still on record.
         raw_cache::store_raw_fetch(
@@ -140,7 +141,7 @@ impl Cache {
         let window = self.interval()?;
         let row = raw_cache::fresh_raw_within(&self.pool, dataset, legislature_id, window, Utc::now()).await?;
         Ok(row.map(|r| Body {
-            url: r.source_url,
+            url: redact_export_url(&r.source_url),
             media: r.media,
             text: r.payload,
         }))
@@ -168,10 +169,13 @@ mod tests {
 
     #[test]
     fn leaf_strips_the_rotating_query_string() {
-        assert_eq!(
-            leaf("https://x.invalid/Cidadania/Paginas/DAIniciativas.aspx?t=AA&Path=BB"),
-            "DAIniciativas.aspx"
-        );
+        assert_eq!(leaf("https://x.invalid/Cidadania/Paginas/DAIniciativas.aspx?t=AA&Path=BB"), "DAIniciativas.aspx");
+    }
+
+    #[test]
+    fn capture_time_redaction_fakes_the_rotating_path_token() {
+        let live = "https://app.parlamento.pt/webutils/docs/doc.txt?path=ROTATING-TOKEN&fich=X_json.txt";
+        assert_eq!(redact_export_url(live), "https://app.parlamento.pt/webutils/docs/doc.txt?path=FAKE&fich=X_json.txt", "token in, FAKE out");
     }
 
     /// The NFR-9 gate must fail loud on an unrepresentable interval, never
