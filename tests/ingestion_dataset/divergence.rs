@@ -10,7 +10,7 @@ use super::{helpers, rows, scratch::count};
 /// (vote_source, provenance) of one ballot row, keyed by roll call.
 async fn carrier_of(pool: &sqlx::PgPool, roll_call: &str) -> (String, Option<String>) {
     sqlx::query_as(
-        "SELECT vote_source, provenance FROM voto WHERE deputado_id = 'd-1' AND votacao_id = $1",
+        "SELECT vote_source, provenance FROM ballots WHERE deputy_id = 'd-1' AND roll_call_id = $1",
     )
     .bind(roll_call)
     .fetch_one(pool)
