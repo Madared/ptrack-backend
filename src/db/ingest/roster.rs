@@ -1,5 +1,5 @@
 //! Reference- and person-side dataset row shapes: the rows the
-//! `legislatures` / `parties` / `deputies` replaces write, plus the
+//! `legislaturas` / `partidos` / `deputados` replaces write, plus the
 //! identity row the A4/A4.1 deputy index is built from. Split from
 //! `db::ingest` under the module-directory pattern A2 grants; the public
 //! paths `db::ingest::{ReferenceRows, DeputyRow, DeputiesRows,
@@ -12,9 +12,9 @@ use crate::domain::{Deputy, DeputyMandate, Legislature, Party};
 pub struct DeputyIndexRow {
     /// Legislature the mandate belongs to.
     pub legislature_id: String,
-    /// Stored `deputy.name_norm` (the exact full-name match key).
+    /// Stored `deputies.name_norm` (the exact full-name match key).
     pub name_norm: String,
-    /// Stored `deputy.short_name_norm` (A4.1 second key), NULL when the
+    /// Stored `deputies.short_name_norm` (A4.1 second key), NULL when the
     /// AR does not publish a short name that differs from the full name.
     pub short_name_norm: Option<String>,
     /// Group acronym of that mandate, when the person sits in a group.
@@ -23,7 +23,7 @@ pub struct DeputyIndexRow {
     pub deputy_id: String,
 }
 
-/// Rows written by the `legislatures` / `parties` reference replace.
+/// Rows written by the `legislaturas` / `partidos` reference replace.
 #[derive(Debug, Clone, Default)]
 pub struct ReferenceRows {
     /// Legislatures discovered in this payload.
@@ -66,7 +66,7 @@ pub struct DeputyRow {
     pub short_name_source: Option<String>,
 }
 
-/// Rows written by the `deputies` replace.
+/// Rows written by the `deputados` replace.
 #[derive(Debug, Clone, Default)]
 pub struct DeputiesRows {
     /// Person rows.

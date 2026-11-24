@@ -24,7 +24,7 @@ use crate::ingestion::{Dataset, IngestError, LegislatureSelector};
 /// What one dataset replace produced (the CLI prints this).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
-    /// Served dataset name (`initiatives`).
+    /// Served dataset name (`iniciativas`).
     pub dataset: &'static str,
     /// Primary-entity rows the replace published.
     pub rows: i32,

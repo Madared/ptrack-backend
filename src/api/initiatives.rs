@@ -130,7 +130,7 @@ impl<S: Send + Sync> FromRequestParts<S> for InitiativeId {
     }
 }
 
-/// List serves §5.6: `legislature_id`/`tipo`/`estado`/`q` AND-combined,
+/// List serves §5.6: `legislatura_id`/`tipo`/`estado`/`q` AND-combined,
 /// decision-2 order, authors embedded, honest totals (FR-4).
 async fn list(
     State(state): State<AppState>,

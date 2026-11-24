@@ -56,8 +56,8 @@ pub async fn upsert_freshness<'e>(
 /// The A4/A4.1 identity source: both published spellings of every name of
 /// one mandate-bearing deputy with its group acronym, from ONE query
 /// (NFR-8: the divergence parser never hits the database per name).
-/// `deputy ⋈ mandate ⋈ party`; the legacy t1 table and column names are
-/// referenced as-is until the t1b sweep renames them.
+/// `deputies ⋈ mandates ⋈ parties` (0060 names — this module's own query is
+/// post-sweep English; the rename itself landed here, so nothing is pending).
 pub async fn deputy_index_rows(pool: &PgPool) -> Result<Vec<crate::db::ingest::DeputyIndexRow>, DbError> {
     let rows = sqlx::query_as::<_, crate::db::ingest::DeputyIndexRow>(
         "SELECT m.legislature_id AS legislature_id, d.name_norm, d.short_name_norm, p.acronym,

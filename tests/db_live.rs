@@ -98,7 +98,7 @@ async fn upserts_are_idempotent(pool: &PgPool) {
         vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()), vote_source: ptrack_backend::domain::BallotSource::RollCall, provenance: None, name_key: ptrack_backend::domain::NameKey::Full };
     write::upsert_ballot(&*pool, &v).await.unwrap();
     write::upsert_ballot(&*pool, &v).await.unwrap();
-    assert_eq!(count(pool, "ballots").await, 2, "re-inserted identical voto adds nothing");
+    assert_eq!(count(pool, "ballots").await, 2, "re-inserted identical ballot adds nothing");
 }
 
 async fn freshness_and_raw_cache(pool: &PgPool) {

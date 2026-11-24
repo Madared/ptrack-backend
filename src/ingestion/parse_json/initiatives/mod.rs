@@ -96,7 +96,7 @@ pub fn initiatives(
 }
 
 /// One initiative with its authors and trail, dated as far as the AR states.
-/// A record without a published title is skipped: `initiative.title` is
+/// A record without a published title is skipped: `initiatives.title` is
 /// NOT NULL and the contract never shows an invented title (NFR-11).
 fn initiative(raw: &RawInitiative, target: &Target) -> Option<Initiative> {
     let id = opaque(&raw.initiative_id)?;
@@ -129,8 +129,8 @@ fn official_number(raw: &RawInitiative) -> Option<String> {
 }
 
 /// FK closure the export states itself: the AR names and dates its own
-/// legislature on every record, so a standalone `--dataset initiatives` run
-/// can create the row `initiative.legislature_id` needs. `DataFimleg` is a
+/// legislature on every record, so a standalone `--dataset iniciativas` run
+/// can create the row `initiatives.legislature_id` needs. `DataFimleg` is a
 /// session boundary, not a legislature end date, so `end_date` stays NULL —
 /// only the reference dataset may state one (A3: publish what is stated).
 fn seed_closure(rows: &mut InitiativeRows, raw: &RawInitiative, target: &Target) {

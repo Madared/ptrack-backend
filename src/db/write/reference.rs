@@ -1,4 +1,4 @@
-//! Reference dataset writers: `legislature` + `party` (contract §5.1/§5.2).
+//! Reference dataset writers: `legislatures` + `parties` (contract §5.1/§5.2).
 //! Every statement is an upsert, so re-running a payload changes zero rows
 //! (FR-14). Owned by t5 (A2 split of `db::write`).
 
@@ -54,7 +54,7 @@ pub async fn write_reference(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<()
 }
 
 /// Insert-only legislature replace: the FK closure of a dataset run that did
-/// not include the `legislatures` dataset. Existing rows keep the values the
+/// not include the `legislaturas` dataset. Existing rows keep the values the
 /// reference dataset authored (`DO NOTHING`), so freshness stays honest.
 pub async fn write_legislature_closure(tx: &mut Tx<'_>, rows: &[Legislature]) -> Result<(), DbError> {
     for l in rows {
@@ -72,7 +72,7 @@ pub async fn write_legislature_closure(tx: &mut Tx<'_>, rows: &[Legislature]) ->
     Ok(())
 }
 
-/// Insert-only party rows for the FK closure of the `deputies` replace.
+/// Insert-only party rows for the FK closure of the `deputados` replace.
 pub async fn write_party_closure(tx: &mut Tx<'_>, rows: &[Party]) -> Result<(), DbError> {
     for p in rows {
         sqlx::query(
@@ -89,7 +89,7 @@ pub async fn write_party_closure(tx: &mut Tx<'_>, rows: &[Party]) -> Result<(), 
 }
 
 /// Reference closure of any dataset run: parties then legislatures (mandates
-/// reference both; `mandate.party_id` is nullable so order is free).
+/// reference both; `mandates.party_id` is nullable so order is free).
 pub async fn write_closure(tx: &mut Tx<'_>, rows: &ReferenceRows) -> Result<(), DbError> {
     write_legislature_closure(tx, &rows.legislatures).await?;
     write_party_closure(tx, &rows.parties).await

@@ -128,10 +128,10 @@ impl BallotSource {
 /// 0052 CHECK vocabulary).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub enum NameKey {
-    /// Matched `deputy.name_norm` (the official full name).
+    /// Matched `deputies.name_norm` (the official full name).
     #[default]
     Full,
-    /// Matched `deputy.short_name_norm` (the published parliamentary name,
+    /// Matched `deputies.short_name_norm` (the published parliamentary name,
     /// A4.1 ruling 1c: accepted only with acronym agreement).
     Parliamentary,
 }

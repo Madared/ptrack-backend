@@ -1,4 +1,4 @@
-//! InformacaoBase → `deputy` + `mandate` rows (FR-9).
+//! InformacaoBase → `deputies` + `mandates` rows (FR-9).
 //!
 //! The AR lists every candidate of every list in the same file: substitutes
 //! who never took a seat are included. Only records the AR itself marks as

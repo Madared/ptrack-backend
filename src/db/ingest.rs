@@ -59,7 +59,7 @@ pub struct PartyVoteRow {
     pub member_count: Option<i32>,
 }
 
-/// Rows written by the `initiatives` replace.
+/// Rows written by the `iniciativas` replace.
 #[derive(Debug, Clone, Default)]
 pub struct InitiativeRows {
     /// Initiative rows with embedded authors and trail events.
@@ -87,11 +87,11 @@ impl InitiativeRows {
 /// Rows produced for one served dataset, in the shape the writers consume.
 #[derive(Debug, Clone)]
 pub enum DatasetRows {
-    /// `legislatures` / `parties` replace.
+    /// `legislaturas` / `partidos` replace.
     Reference(ReferenceRows),
-    /// `deputies` replace (persons + mandates).
+    /// `deputados` replace (persons + mandates).
     Deputies(DeputiesRows),
-    /// `initiatives` replace (initiatives, roll calls, blocks, ballots).
+    /// `iniciativas` replace (initiatives, roll calls, blocks, ballots).
     Initiatives(InitiativeRows),
 }
 

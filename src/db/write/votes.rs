@@ -92,7 +92,7 @@ pub async fn upsert_ballot<'e>(tx: impl sqlx::PgExecutor<'e>, v: &VoteRecord) ->
     Ok(())
 }
 
-/// Write every vote row of one initiatives replace in FK order: roll calls,
+/// Write every vote row of one iniciativas replace in FK order: roll calls,
 /// then their party blocks, then deputy ballots (A4 §4).
 pub async fn write_vote_rows(
     conn: &mut sqlx::PgConnection,

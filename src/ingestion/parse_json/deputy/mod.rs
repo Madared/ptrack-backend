@@ -24,7 +24,7 @@ pub struct InformacaoBase {
     /// The legislature this file documents.
     #[serde(rename = "DetalheLegislatura")]
     pub legislature_detail: Option<RawLegislature>,
-    /// Parliamentary groups: the served `parties` list.
+    /// Parliamentary groups: the served `partidos` list.
     #[serde(rename = "GruposParlamentares", alias = "gruposParlamentares")]
     #[serde(default, deserialize_with = "null_list")]
     pub parliamentary_groups: Vec<RawGroup>,
@@ -80,7 +80,6 @@ pub struct RawDeputy {
     #[serde(rename = "DepGP", alias = "DepGp")]
     #[serde(default, deserialize_with = "null_list")]
     pub affiliations: Vec<RawAffiliation>,
-    /// Situations: `Efetivo`, `Suplente`, `Renunciou`, …
     /// Situations: `Efetivo`, `Suplente`, `Renunciou`, …
     #[serde(rename = "DepSituacao")]
     #[serde(default, deserialize_with = "null_list")]
@@ -147,7 +146,7 @@ pub fn reference(payloads: &[Payload], target: &Target) -> Result<(ReferenceRows
     Ok(reference_rows::rows(&base, target))
 }
 
-/// `deputy` + `mandate` rows, cross-checked against the biographic registry.
+/// `deputies` + `mandates` rows, cross-checked against the biographic registry.
 pub fn deputies(payloads: &[Payload], target: &Target) -> Result<(DeputiesRows, Vec<String>), IngestError> {
     let base = informacao_base(payloads)?;
     let registry: Option<BioRegistry> = match body_of(payloads, Source::BioRegistry) {

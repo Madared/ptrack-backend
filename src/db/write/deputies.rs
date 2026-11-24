@@ -1,4 +1,4 @@
-//! Deputy dataset writers: `deputy` person rows and `mandate` rows
+//! Deputy dataset writers: `deputies` person rows and `mandates` rows
 //! (contract §5.3, tech-lead decision 3). Owned by t5 (A2 split).
 
 use crate::db::ingest::DeputiesRows;
@@ -73,7 +73,7 @@ pub async fn upsert_mandate<'e>(
     Ok(())
 }
 
-/// Write one deputies replace inside the caller's transaction (FR-14):
+/// Write one deputados replace inside the caller's transaction (FR-14):
 /// persons first, then mandates (both reference the person row).
 pub async fn write_deputies(tx: &mut Tx<'_>, rows: &DeputiesRows) -> Result<(), DbError> {
     for d in &rows.deputies {

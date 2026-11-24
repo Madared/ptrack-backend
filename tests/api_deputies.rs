@@ -2,7 +2,7 @@
 //! hermetic validation/FR-3 half (unreachable DSN, green without PG,
 //! NFR-13) plus a `PTRACK_DB_TESTING=1`-gated live half on a scratch DB
 //! (t1's `tests/db_live.rs` pattern) seeded by the committed fixture
-//! below — A3 behaviour proof via fixture-inserted `ballot` rows.
+//! below — A3 behaviour proof via fixture-inserted `ballots` rows.
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
@@ -45,7 +45,7 @@ fn strs(data: &Value, key: &str) -> String {
     data.as_array().expect("list").iter().map(|r| r[key].as_str().expect(key).to_owned()).collect::<Vec<_>>().join(",")
 }
 
-/// Mandates: `id@legislature_id` — rows, not person ids, paginate.
+/// Mandates: `id@legislatura_id` — rows, not person ids, paginate.
 fn mandates(data: &Value) -> String {
     data.as_array().expect("list").iter()
         .map(|r| format!("{}@{}", r["id"].as_str().expect("id"), r["legislatura_id"].as_str().expect("legislatura_id")))

@@ -1,4 +1,4 @@
-//! Initiative dataset writers: `initiative`, `author`, `initiative_event`
+//! Initiative dataset writers: `initiatives`, `author`, `initiative_events`
 //! (contract §5.6/§5.7). t1's deterministic event-id rule lives here. Owned by
 //! t5 (A2 split).
 
@@ -10,7 +10,7 @@ use crate::db::DbError;
 use crate::domain::norm::norm;
 use crate::domain::{Author, Event, Initiative};
 
-/// Deterministic `initiative_event` id: hex sha256 over the delimited key
+/// Deterministic `initiative_events` id: hex sha256 over the delimited key
 /// `initiative_id|event_date|''|tipo|descricao` (schema comment, 0001). Pure.
 pub fn initiative_event_id(initiative_id: &str, e: &Event) -> String {
     let date = e
@@ -96,9 +96,9 @@ pub async fn upsert_event<'e>(
     Ok(())
 }
 
-/// Write one initiatives replace inside the caller's transaction (FR-14):
+/// Write one iniciativas replace inside the caller's transaction (FR-14):
 /// parents first (FK order), then authors and trail events, then the vote
-/// rows (`votes::write_vote_rows`, which also needs the `initiative` parent).
+/// rows (`votes::write_vote_rows`, which also needs the `initiatives` parent).
 pub async fn write_initiatives(tx: &mut Tx<'_>, rows: &InitiativeRows) -> Result<(), DbError> {
     for i in &rows.initiatives {
         let conn = &mut **tx;

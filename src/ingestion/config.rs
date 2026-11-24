@@ -128,7 +128,7 @@ pub struct Options {
 
 impl Options {
     /// Parse CLI arguments. `--dataset` takes one dataset name or `all`
-    /// (default); `--legislature` takes `current` (default), a number or a
+    /// (default); `--legislatura` takes `current` (default), a number or a
     /// roman label — the backfill path uses the number form, never default.
     pub fn from_args(args: &[String]) -> Result<Options, IngestError> {
         Ok(Options {

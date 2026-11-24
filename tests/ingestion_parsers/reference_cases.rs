@@ -1,5 +1,5 @@
 //! Fixture-driven tests for the reference families (FR-9): InformacaoBase →
-//! `legislature`/`party`, and the deputies roster InformacaoBase and
+//! `legislatures`/`parties`, and the deputies roster InformacaoBase and
 //! RegistoBiografico must agree on (who held a seat, party at mandate time,
 //! constituency, sentinel values, foreign-key closure).
 

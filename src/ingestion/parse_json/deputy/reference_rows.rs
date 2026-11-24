@@ -1,4 +1,4 @@
-//! InformacaoBase → `legislature` + `party` reference rows, and the shared
+//! InformacaoBase → `legislatures` + `parties` reference rows, and the shared
 //! acronym coercions the deputy mapping reuses (FR-9). A2 split of the
 //! InformacaoBase module.
 
@@ -13,11 +13,11 @@ use crate::ingestion::parse::Target;
 
 /// Reference rows: the legislature the file documents plus its group list.
 ///
-/// `legislature.id` is the AR's published roman label uppercased (`XVII`): the
+/// `legislatures.id` is the AR's published roman label uppercased (`XVII`): the
 /// only legislature identifier present in EVERY file family (`IniLeg`,
 /// `LegDes`, portal folder title), so mandates and initiatives join it as an
 /// opaque passthrough (AD-6) — no lookup table, no reformatting, and the
-/// `legislature.number` int the contract requires comes from the same value.
+/// `legislatures.number` int the contract requires comes from the same value.
 pub(super) fn rows(base: &InformacaoBase, target: &Target) -> (ReferenceRows, Vec<String>) {
     let mut warnings = Vec::new();
     let legislatures = match base

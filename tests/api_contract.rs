@@ -107,7 +107,7 @@ async fn pagination_matrix_rejects_bad_params_on_list_mounts() {
 async fn valid_pagination_params_pass_validation_on_list_mounts() {
     // page=999999 is legal: validation passes and the live mount reaches
     // the DB (503 with the unreachable test pool proves validation-first;
-    // the 200 [] answer is proven live in api_deputados/api_iniciativas).
+    // the 200 [] answer is proven live in api_deputies/api_initiatives).
     for query in ["page=1", "page_size=100", "page=999999", "page=2&page_size=100"] {
         let (status, _, json) = send(AppState::test_state_ready(), Method::GET, &format!("/api/v1/iniciativas?{query}"), vec![]).await;
         assert_eq!((status, code(&json)), (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"), "{query} validated through");
@@ -179,7 +179,7 @@ async fn live_readyz_200_and_full_meta_shape() {
 }
 
 /// Builds a ready state on a dedicated scratch DB (t4: same isolation as
-/// api_deputados/api_iniciativas — the shared `ptrack` DB belongs to t5
+/// api_deputies/api_initiatives — the shared `ptrack` DB belongs to t5
 /// and may carry forward migrations, e.g. 0050, that this branch does
 /// not embed; a per-suite scratch DB keeps the live gate hermetic).
 async fn live_state() -> Option<AppState> {

@@ -142,12 +142,12 @@ async fn detail(state: &AppState) {    let (status, _, json) = send(state.clone(
     assert_eq!(key_join(&d), "authors,estado,events,id,last_event_date,legislatura_id,source_url,tipo,title,votes_summary");
     assert_eq!(strs(&d["events"], "tipo"), "Submissão na Mesa,Votação plenária", "date ASC");
     assert_eq!(key_join(&d["events"][0]), "date,descricao,tipo");
-    assert_eq!(d["votes_summary"], json!({"favorable":1,"against":1,"abstention":1,"absent":1,"other":1}), "AC6: equals the FR-6 grouping of the iniciativa's vote_source='roll_call' rows (A4 §6)");
+    assert_eq!(d["votes_summary"], json!({"favorable":1,"against":1,"abstention":1,"absent":1,"other":1}), "AC6: equals the FR-6 grouping of the initiative's vote_source='roll_call' rows (A4 §6)");
     let (_, _, json) = send(state.clone(), "/api/v1/iniciativas/i-1").await; assert!(json["meta"].get("pagination").is_none(), "no pagination on §5.7");
     let d2 = data(state, "/api/v1/iniciativas/i-2").await;
     assert_eq!((strs(&d2["events"], "tipo"), d2["events"][1]["date"].clone(), d2["events"][1]["descricao"].clone(), d2["votes_summary"].clone()), ("Discussão na especialidade,Publicação".to_owned(), Value::Null, Value::Null, Value::Null), "dated events first (ASC NULLS LAST default), null date/descricao serialized as null; votes_summary null (A3)");
     assert_eq!(data(state, "/api/v1/iniciativas/i-5").await["authors"], json!([]), "authors key present as []");
-    assert_eq!((data(state, "/api/v1/iniciativas/i-3").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-4").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-6").await["votes_summary"].clone()), (Value::Null, Value::Null, json!({"favorable":2,"against":1,"abstention":0,"absent":0,"other":0})), "A3: votacao without stated ballots → null; A4 §6/decision 13: divergence-only ballots also null (a 3-diverger partial must not read like a plenary tally), and a mixed iniciativa's tally is the FR-6 grouping of its vote_source='roll_call' rows only — member_count is never summed in");
+    assert_eq!((data(state, "/api/v1/iniciativas/i-3").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-4").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-6").await["votes_summary"].clone()), (Value::Null, Value::Null, json!({"favorable":2,"against":1,"abstention":0,"absent":0,"other":0})), "A3: a roll_call without stated ballots → null; A4 §6/decision 13: divergence-only ballots also null (a 3-diverger partial must not read like a plenary tally), and a mixed initiative's tally is the FR-6 grouping of its vote_source='roll_call' rows only — member_count is never summed in");
     for id in ["i-2", "i-3", "i-4"] { assert!(key_join(&data(state, &format!("/api/v1/iniciativas/{id}")).await).contains("votes_summary"), "§5.7 (t4b): a null summary is a present wire key, never an absent field ({id})"); } }
 
 /// AC4 + §5.8: name order, party nullable, other+raw_vote, 404/200[], pages.
@@ -191,7 +191,7 @@ async fn live_state() -> Option<AppState> {
     sqlx::query("CREATE DATABASE ptrack_t4_test").execute(&admin).await.expect("create");
     admin.close().await;
     let pool = sqlx::PgPool::connect("postgres://localhost/ptrack_t4_test").await.expect("scratch");
-    ptrack_backend::db::run_migrations(&pool).await.expect("migrations"); // 0051 (t5) provides voto.vote_source
+    ptrack_backend::db::run_migrations(&pool).await.expect("migrations"); // 0051 (t5) provides ballots.vote_source
     for sql in FIXTURE { sqlx::query(sql).execute(&pool).await.expect("fixture"); }
     let state = AppState { pool, schema: SchemaState::new() };
     state.schema.set_ready();

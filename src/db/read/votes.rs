@@ -1,5 +1,5 @@
 //! `db::read::votes` — deputy ballots for contract §5.5 (created by t3;
-//! t4 appends `by_initiative` here per the item spec). A3: `ballot` rows
+//! t4 appends `by_initiative` here per the item spec). A3: `ballots` rows
 //! exist only where an AR payload stated a deputy-level ballot, so an
 //! empty result for a known deputy is the conformant interim answer.
 //! A4 §6 (t4b): §5.8 lists every stated ballot, recorded divergers
