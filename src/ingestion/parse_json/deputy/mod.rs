@@ -140,13 +140,13 @@ pub struct RawBioLegislature {
     pub party_acronym: Maybe,
 }
 
-/// `legislaturas` + `partidos` rows from the InformacaoBase payload.
+/// `legislatures` + `parties` rows from the InformacaoBase payload.
 pub fn reference(payloads: &[Payload], target: &Target) -> Result<(ReferenceRows, Vec<String>), IngestError> {
     let base = informacao_base(payloads)?;
     Ok(reference_rows::rows(&base, target))
 }
 
-/// `deputado` + `mandato` rows, cross-checked against the biographic registry.
+/// `deputies` + `mandates` rows, cross-checked against the biographic registry.
 pub fn deputies(payloads: &[Payload], target: &Target) -> Result<(DeputiesRows, Vec<String>), IngestError> {
     let base = informacao_base(payloads)?;
     let registry: Option<BioRegistry> = match body_of(payloads, Source::BioRegistry) {

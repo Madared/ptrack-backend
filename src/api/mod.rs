@@ -5,11 +5,11 @@
 //! t3/t4 fill their own stub files — this file never changes for them.
 
 pub mod cors;
-pub mod deputados;
+pub mod deputies;
 pub mod envelope;
 pub mod error;
 pub mod gate;
-pub mod iniciativas;
+pub mod initiatives;
 pub mod meta;
 pub mod pagination;
 pub mod reference;
@@ -31,8 +31,8 @@ pub fn api_router() -> Router<AppState> {
     Router::new()
         .route("/meta", get(meta::meta))
         .merge(reference::router())
-        .merge(deputados::router())
-        .merge(iniciativas::router())
+        .merge(deputies::router())
+        .merge(initiatives::router())
 }
 
 /// Readz is the ops health probe (contract §5.10): 200 **iff** the schema

@@ -2,7 +2,7 @@
 //! hermetic validation/FR-3 half (unreachable DSN, green without PG,
 //! NFR-13) plus a `PTRACK_DB_TESTING=1`-gated live half on a scratch DB
 //! (t1's `tests/db_live.rs` pattern) seeded by the committed fixture
-//! below — A3 behaviour proof via fixture-inserted `voto` rows.
+//! below — A3 behaviour proof via fixture-inserted `ballots` rows.
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
@@ -80,18 +80,18 @@ async fn t3_mounts_answer_503_fr3_json_when_db_is_down() {
 // ---- live DB: fixture-backed acceptance (gated, skipped without PG) --------
 
 const FIXTURE: &[&str] = &[
-    "INSERT INTO legislatura VALUES ('l-17',17,'2025-06-05',NULL), ('l-16',16,'2023-04-12','2025-06-04')",
-    "INSERT INTO partido VALUES ('psd','PSD','Partido Social Democrata'), ('ps','PS','Partido Socialista'), ('cdu','CDU','Coligação Democrática Unitária')",
-    "INSERT INTO deputado (id,name,name_norm,source_url) VALUES ('1001','Ana Silva','ana silva','https://parlamento.pt/1001'), ('1002','João Cruz','joao cruz',NULL), ('1003','Maria de Lourdes Fernandes','maria de lourdes fernandes','https://x/1003'), ('1004','Cruzeiro da Silva','cruzeiro da silva','https://x/1004'), ('1005','SILVA Costa','silva costa','https://x/1005'), ('1006','Beatriz Nula','beatriz nula','https://x/1006')",
-    "INSERT INTO mandato VALUES ('1001','l-17','psd','Lisboa'), ('1001','l-16','psd','Lisboa'), ('1002','l-17','ps','Porto'), ('1003','l-17','psd','Faro'), ('1004','l-16','cdu','Setúbal'), ('1005','l-17',NULL,'Évora'), ('1006','l-17','ps','Braga')",
-    "INSERT INTO iniciativa (id,legislatura_id,title,title_norm,tipo) VALUES ('i-1','l-17','Projeto de Lei n.º 12/XVII','projeto de lei n.o 12/xvii','PJL'), ('i-2','l-17','Resolução A','resolucao a','RP'), ('i-3','l-16','Lei B','lei b','RL')",
-    "INSERT INTO votacao (id,iniciativa_id,legislatura_id,vote_date) VALUES ('v-1','i-1','l-17','2026-03-10'), ('v-2','i-2','l-17','2026-03-11'), ('v-3','i-3','l-16','2024-01-20')",
-    "INSERT INTO voto (votacao_id,deputado_id,vote,raw_vote,party_acronym) VALUES ('v-1','1002','favorable',NULL,'PS'), ('v-2','1002','other','n/v',NULL), ('v-3','1002','abstention',NULL,'PS'), ('v-1','1001','against',NULL,'PSD')",
+    "INSERT INTO legislatures VALUES ('l-17',17,'2025-06-05',NULL), ('l-16',16,'2023-04-12','2025-06-04')",
+    "INSERT INTO parties VALUES ('psd','PSD','Partido Social Democrata'), ('ps','PS','Partido Socialista'), ('cdu','CDU','Coligação Democrática Unitária')",
+    "INSERT INTO deputies (id,name,name_norm,source_url) VALUES ('1001','Ana Silva','ana silva','https://parlamento.pt/1001'), ('1002','João Cruz','joao cruz',NULL), ('1003','Maria de Lourdes Fernandes','maria de lourdes fernandes','https://x/1003'), ('1004','Cruzeiro da Silva','cruzeiro da silva','https://x/1004'), ('1005','SILVA Costa','silva costa','https://x/1005'), ('1006','Beatriz Nula','beatriz nula','https://x/1006')",
+    "INSERT INTO mandates VALUES ('1001','l-17','psd','Lisboa'), ('1001','l-16','psd','Lisboa'), ('1002','l-17','ps','Porto'), ('1003','l-17','psd','Faro'), ('1004','l-16','cdu','Setúbal'), ('1005','l-17',NULL,'Évora'), ('1006','l-17','ps','Braga')",
+    "INSERT INTO initiatives (id,legislature_id,title,title_norm,tipo) VALUES ('i-1','l-17','Projeto de Lei n.º 12/XVII','projeto de lei n.o 12/xvii','PJL'), ('i-2','l-17','Resolução A','resolucao a','RP'), ('i-3','l-16','Lei B','lei b','RL')",
+    "INSERT INTO roll_calls (id,initiative_id,legislature_id,vote_date) VALUES ('v-1','i-1','l-17','2026-03-10'), ('v-2','i-2','l-17','2026-03-11'), ('v-3','i-3','l-16','2024-01-20')",
+    "INSERT INTO ballots (roll_call_id,deputy_id,vote,raw_vote,party_acronym) VALUES ('v-1','1002','favorable',NULL,'PS'), ('v-2','1002','other','n/v',NULL), ('v-3','1002','abstention',NULL,'PS'), ('v-1','1001','against',NULL,'PSD')",
     "INSERT INTO ingestion_freshness VALUES ('deputados','l-17','2026-11-20T03:12:44Z','https://parlamento.pt/Cidadania/Paginas/DadosAbertos.aspx',7)",
 ];
 
 #[tokio::test]
-async fn live_deputados_suite() {
+async fn live_deputies_suite() {
     let Some(state) = live_state().await else { return };
     reference_lists(&state).await;
     ordering_and_pagination(&state).await;

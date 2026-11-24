@@ -10,7 +10,7 @@ use super::{helpers, rows, scratch::count};
 /// (vote_source, provenance) of one ballot row, keyed by roll call.
 async fn carrier_of(pool: &sqlx::PgPool, roll_call: &str) -> (String, Option<String>) {
     sqlx::query_as(
-        "SELECT vote_source, provenance FROM voto WHERE deputado_id = 'd-1' AND votacao_id = $1",
+        "SELECT vote_source, provenance FROM ballots WHERE deputy_id = 'd-1' AND roll_call_id = $1",
     )
     .bind(roll_call)
     .fetch_one(pool)
@@ -34,11 +34,11 @@ async fn divergence_and_roll_call_rows_keep_their_carrier_shape() {
 #[tokio::test]
 async fn row_count_detail_is_written_and_identical_on_rerun() {
     let Some(pool) = helpers::diverging_pool("detail").await else { return };
-    let detail = helpers::iniciativas_detail(&pool).await;
+    let detail = helpers::initiatives_detail(&pool).await;
     assert_eq!(detail["ballot_roll_call"], 1, "one stated full-nominal ballot");
     assert_eq!(detail["ballot_recorded_divergence"], 1, "one named diverger");
     assert!(detail["skip_reasons"].is_object());
     rows::prepared(Dataset::Initiatives, rows::initiatives_diverging()).replace(&pool, false).await.unwrap();
-    assert_eq!(detail, helpers::iniciativas_detail(&pool).await, "identical re-run, identical detail (AC6)");
-    assert_eq!(count(&pool, "voto").await, 2, "and no ballot row was duplicated (A4 §1)");
+    assert_eq!(detail, helpers::initiatives_detail(&pool).await, "identical re-run, identical detail (AC6)");
+    assert_eq!(count(&pool, "ballots").await, 2, "and no ballot row was duplicated (A4 §1)");
 }

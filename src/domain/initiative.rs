@@ -3,7 +3,7 @@
 
 use chrono::NaiveDate;
 
-/// An author of an iniciativa, in published order.
+/// An author of an initiative, in published order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Author {
     /// Name as published.
@@ -12,7 +12,7 @@ pub struct Author {
     pub party_acronym: Option<String>,
 }
 
-/// One trail event of an iniciativa (`iniciativa_event`).
+/// One trail event of an initiative (`initiative_events`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     /// Event date; `None` when the AR publishes none.
@@ -21,17 +21,17 @@ pub struct Event {
     pub kind: String,
     /// Free-text description as published.
     pub description: Option<String>,
-    /// Position within the iniciativa's event trail (ordering key).
+    /// Position within the initiative's event trail (ordering key).
     pub ordinal: i32,
 }
 
-/// A legislative initiative as served from `iniciativa` + children.
+/// A legislative initiative as served from `initiatives` + children.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Initiative {
     /// Opaque AR id (AD-6).
     pub id: String,
     /// Legislature it was tabled in.
-    pub legislatura_id: String,
+    pub legislature_id: String,
     /// Title as published (values stay in Portuguese, NFR-11).
     pub title: String,
     /// Official number, e.g. `12/XVII`, when published.

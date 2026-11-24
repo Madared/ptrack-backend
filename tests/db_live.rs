@@ -6,7 +6,7 @@
 use sqlx::{PgPool, Row};
 
 use ptrack_backend::db::{self, write};
-use ptrack_backend::domain::{DeputadoMandate, Event, Legislatura, PartyRef, VoteKind, VoteRecord};
+use ptrack_backend::domain::{DeputyMandate, Event, Legislature, PartyRef, VoteKind, VoteRecord};
 
 /// Connect to a freshly dropped/created scratch DB, or `None` when not gated on.
 async fn scratch_pool() -> Option<PgPool> {
@@ -32,11 +32,11 @@ async fn count(pool: &PgPool, table: &str) -> i64 {
 /// Seed the rows every scenario shares (ids chosen once, vocabulary seeds first).
 async fn seed(pool: &PgPool) {
     for sql in [
-        "INSERT INTO legislatura VALUES ('l-1', 17, '2026-01-01', NULL)",
-        "INSERT INTO partido VALUES ('ps', 'PS', 'Partido Socialista')",
-        "INSERT INTO deputado (id, name, name_norm) VALUES ('d-x','X','x'), ('d-1','Ana','ana')",
-        "INSERT INTO iniciativa (id, legislatura_id, title, title_norm, tipo) VALUES ('i-1','l-1','t','t','PSD')",
-        "INSERT INTO votacao (id, iniciativa_id, legislatura_id, vote_date) VALUES ('v-1','i-1','l-1','2026-03-10'), ('v-2','i-1','l-1','2026-03-11')",
+        "INSERT INTO legislatures VALUES ('l-1', 17, '2026-01-01', NULL)",
+        "INSERT INTO parties VALUES ('ps', 'PS', 'Partido Socialista')",
+        "INSERT INTO deputies (id, name, name_norm) VALUES ('d-x','X','x'), ('d-1','Ana','ana')",
+        "INSERT INTO initiatives (id, legislature_id, title, title_norm, tipo) VALUES ('i-1','l-1','t','t','PSD')",
+        "INSERT INTO roll_calls (id, initiative_id, legislature_id, vote_date) VALUES ('v-1','i-1','l-1','2026-03-10'), ('v-2','i-1','l-1','2026-03-11')",
     ] {
         sqlx::query(sql).execute(pool).await.unwrap();
     }
@@ -56,49 +56,49 @@ async fn empty_freshness_is_none(pool: &PgPool) {
 }
 
 async fn vocabulary_checks_reject_bad_rows(pool: &PgPool) {
-    let bad_vocab = sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote) VALUES ('v-1','d-x','here')")
+    let bad_vocab = sqlx::query("INSERT INTO ballots (roll_call_id, deputy_id, vote) VALUES ('v-1','d-x','here')")
         .execute(pool).await;
     assert!(bad_vocab.is_err(), "unknown vocabulary must be rejected (FR-6)");
 
-    let raw_on_mapped = sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote, raw_vote) VALUES ('v-1','d-x','favorable','A favor')")
+    let raw_on_mapped = sqlx::query("INSERT INTO ballots (roll_call_id, deputy_id, vote, raw_vote) VALUES ('v-1','d-x','favorable','A favor')")
         .execute(pool).await;
     assert!(raw_on_mapped.is_err(), "raw_vote on mapped vote breaks the CHECK (FR-6)");
 
-    let other_without_raw = sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote) VALUES ('v-2','d-x','other')")
+    let other_without_raw = sqlx::query("INSERT INTO ballots (roll_call_id, deputy_id, vote) VALUES ('v-2','d-x','other')")
         .execute(pool).await;
     assert!(other_without_raw.is_err(), "other without raw_vote breaks the CHECK (FR-6)");
 
-    sqlx::query("INSERT INTO voto (votacao_id, deputado_id, vote, raw_vote) VALUES ('v-2','d-x','other','n/i')")
+    sqlx::query("INSERT INTO ballots (roll_call_id, deputy_id, vote, raw_vote) VALUES ('v-2','d-x','other','n/i')")
         .execute(pool).await.unwrap();
-    assert_eq!(count(pool, "voto").await, 1);
+    assert_eq!(count(pool, "ballots").await, 1);
 }
 
 async fn fk_violation_surfaces_as_dberror(pool: &PgPool) {
-    let m = DeputadoMandate {
-        deputado_id: "d-1".into(), name: "Ana".into(),
+    let m = DeputyMandate {
+        deputy_id: "d-1".into(), name: "Ana".into(),
         party: Some(PartyRef { id: "nope".into(), acronym: "N".into() }),
-        constituency: None, legislatura_id: "l-1".into(),
+        constituency: None, legislature_id: "l-1".into(),
     };
     let err = write::upsert_mandate(&*pool, &m).await.unwrap_err();
     assert!(matches!(err, db::DbError::Sqlx(sqlx::Error::Database(_))), "FK reject => DbError: {err}");
 }
 
 async fn upserts_are_idempotent(pool: &PgPool) {
-    let l = Legislatura { id: "l-1".into(), number: 17, start_date: "2026-01-01".parse().unwrap(), end_date: None };
+    let l = Legislature { id: "l-1".into(), number: 17, start_date: "2026-01-01".parse().unwrap(), end_date: None };
     write::upsert_legislature(&*pool, &l).await.unwrap(); // same values, again
-    assert_eq!(count(pool, "legislatura").await, 1);
+    assert_eq!(count(pool, "legislatures").await, 1);
 
     let e = Event { date: None, kind: "Admitido".into(), description: Some("Mesa".into()), ordinal: 1 };
     assert_eq!(write::initiative_event_id("i-1", &e), write::initiative_event_id("i-1", &e), "hash id deterministic");
     write::upsert_event(&*pool, "i-1", &e).await.unwrap();
     write::upsert_event(&*pool, "i-1", &e).await.unwrap();
-    assert_eq!(count(pool, "iniciativa_event").await, 1);
+    assert_eq!(count(pool, "initiative_events").await, 1);
 
-    let v = VoteRecord { votacao_id: "v-1".into(), deputado_id: "d-1".into(),
+    let v = VoteRecord { roll_call_id: "v-1".into(), deputy_id: "d-1".into(),
         vote: VoteKind::Favorable, raw_vote: None, party_acronym: Some("PS".into()), vote_source: ptrack_backend::domain::BallotSource::RollCall, provenance: None, name_key: ptrack_backend::domain::NameKey::Full };
     write::upsert_ballot(&*pool, &v).await.unwrap();
     write::upsert_ballot(&*pool, &v).await.unwrap();
-    assert_eq!(count(pool, "voto").await, 2, "re-inserted identical voto adds nothing");
+    assert_eq!(count(pool, "ballots").await, 2, "re-inserted identical ballot adds nothing");
 }
 
 async fn freshness_and_raw_cache(pool: &PgPool) {

@@ -1,7 +1,7 @@
 //! `GET /api/v1/meta` (FR-5, contract §5.9): service info, attribution,
 //! per-dataset freshness, filter catalogs and searchable-field lists.
 //! Owned by t2 — t4 must NOT edit this file; the catalog query lives in
-//! `db::read::iniciativas::filter_catalogs` (t4's file), wired in here.
+//! `db::read::initiatives::filter_catalogs` (t4's file), wired in here.
 
 use axum::Json;
 use axum::extract::State;
@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::api::envelope::{self, Attribution};
 use crate::api::error::ApiError;
 use crate::db;
-use crate::db::read::iniciativas::FilterCatalogs;
+use crate::db::read::initiatives::FilterCatalogs;
 use crate::state::AppState;
 
 /// Contract §5.9 `service` value.
@@ -46,15 +46,23 @@ struct DatasetInfo {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct Filters {
-    iniciativas: IniciativaFilters,
-    iniciativas_searchable_fields: [&'static str; 2],
-    deputados_searchable_fields: [&'static str; 1],
+    // Contract §5.9 publishes the wire key `iniciativas`; the Rust field is
+    // English and the frozen literal is carried by serde (t1b rule 2).
+    #[serde(rename = "iniciativas")]
+    initiatives: InitiativeFilters,
+    /// §5.9 wire keys are frozen contract literals (t1b rule 2): English Rust
+    /// fields, Portuguese carried by serde.
+    #[serde(rename = "iniciativas_searchable_fields")]
+    initiatives_searchable_fields: [&'static str; 2],
+    #[serde(rename = "deputados_searchable_fields")]
+    deputies_searchable_fields: [&'static str; 1],
 }
 
-/// IniciativaFilters is the `filters.iniciativas` catalog object.
+/// InitiativeFilters is the `filters.iniciativas` catalog object (wire key
+/// frozen by contract §5.9).
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-struct IniciativaFilters {
+struct InitiativeFilters {
     tipo: Vec<String>,
     estado: Vec<String>,
 }
@@ -64,7 +72,7 @@ struct IniciativaFilters {
 pub async fn meta(State(state): State<AppState>) -> Result<(StatusCode, Json<Value>), ApiError> {
     let attribution = Attribution::current(&state.pool).await?;
     let freshness = db::dataset_freshness(&state.pool).await?;
-    let catalogs = db::read::iniciativas::filter_catalogs(&state.pool).await?;
+    let catalogs = db::read::initiatives::filter_catalogs(&state.pool).await?;
     let data = build_data(&attribution, &freshness, &catalogs)?;
     Ok(envelope::ok(data, attribution))
 }
@@ -91,12 +99,12 @@ fn build_data(
         attribution: attribution.clone(),
         datasets,
         filters: Filters {
-            iniciativas: IniciativaFilters {
+            initiatives: InitiativeFilters {
                 tipo: catalogs.tipo.clone(),
                 estado: catalogs.estado.clone(),
             },
-            iniciativas_searchable_fields: ["title", "number"],
-            deputados_searchable_fields: ["name"],
+            initiatives_searchable_fields: ["title", "number"],
+            deputies_searchable_fields: ["name"],
         },
     };
     serde_json::to_value(&data).map_err(|_| ApiError::Internal)
@@ -117,7 +125,7 @@ mod tests {
             source_url: envelope_source(),
             data_as_of: crate::api::envelope::EMPTY_DATA_AS_OF.to_string(),
         };
-        let empty_catalogs = crate::db::read::iniciativas::FilterCatalogs {
+        let empty_catalogs = crate::db::read::initiatives::FilterCatalogs {
             tipo: vec![],
             estado: vec![],
         };
@@ -158,7 +166,7 @@ mod tests {
                 source_url: "u".into(),
             },
         ];
-        let catalogs = crate::db::read::iniciativas::FilterCatalogs {
+        let catalogs = crate::db::read::initiatives::FilterCatalogs {
             tipo: vec!["Projeto de Lei".into()],
             estado: vec!["Em votação".into()],
         };

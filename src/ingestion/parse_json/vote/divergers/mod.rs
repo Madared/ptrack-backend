@@ -92,8 +92,8 @@ fn apply_resolution(
 ) {
     match resolution {
         Resolution::Unique { candidate, key } => rows.ballots.push(VoteRecord {
-            votacao_id: roll_call_id.to_string(),
-            deputado_id: candidate.deputy_id,
+            roll_call_id: roll_call_id.to_string(),
+            deputy_id: candidate.deputy_id,
             vote: VoteKind::from_raw(label).0,
             raw_vote: VoteKind::from_raw(label).1,
             party_acronym: Some(acronym.to_string()),

@@ -32,7 +32,7 @@ async fn wipe_guard_refuses_a_zero_row_replace_of_live_data() {
         Ok(()) => panic!("the wipe guard must refuse"),
     };
     assert!(matches!(err, IngestError::ZeroRows(_)), "{err}");
-    assert_eq!(count(&pool, "iniciativa").await, 1, "the served snapshot is untouched");
+    assert_eq!(count(&pool, "initiatives").await, 1, "the served snapshot is untouched");
 }
 
 #[tokio::test]
@@ -40,7 +40,7 @@ async fn one_fk_failure_rolls_back_the_whole_replace() {
     let Some(pool) = helpers::ballots_pool("allorno").await else { return };
     let dangling = rows::initiatives_dangling();
     assert!(rows::prepared(Dataset::Initiatives, dangling).replace(&pool, false).await.is_err());
-    assert_eq!(count(&pool, "iniciativa").await, 1, "no partial replace");
-    assert_eq!(count(&pool, "voto").await, 1, "the failed ballot was rolled back");
-    assert_eq!(count(&pool, "votacao").await, 1);
+    assert_eq!(count(&pool, "initiatives").await, 1, "no partial replace");
+    assert_eq!(count(&pool, "ballots").await, 1, "the failed ballot was rolled back");
+    assert_eq!(count(&pool, "roll_calls").await, 1);
 }

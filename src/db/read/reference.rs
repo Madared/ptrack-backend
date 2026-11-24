@@ -6,32 +6,32 @@ use chrono::NaiveDate;
 use sqlx::PgPool;
 
 use crate::db::DbError;
-use crate::domain::{Legislatura, Partido};
+use crate::domain::{Legislature, Party};
 
-/// Legislaturas returns ALL ingested legislatures (current plus backfilled,
+/// Legislatures returns ALL ingested legislatures (current plus backfilled,
 /// §5 Rev-2 note) ordered `number DESC` (§5.1); no pagination by contract.
-pub async fn legislaturas(pool: &PgPool) -> Result<Vec<Legislatura>, DbError> {
-    let rows = sqlx::query_as::<_, LegislaturaRow>(
-        "SELECT id, number, start_date, end_date FROM legislatura ORDER BY number DESC",
+pub async fn legislatures(pool: &PgPool) -> Result<Vec<Legislature>, DbError> {
+    let rows = sqlx::query_as::<_, LegislatureRow>(
+        "SELECT id, number, start_date, end_date FROM legislatures ORDER BY number DESC",
     )
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().map(Legislatura::from).collect())
+    Ok(rows.into_iter().map(Legislature::from).collect())
 }
 
-/// Partidos returns the maintained party reference list ordered
+/// Parties returns the maintained party reference list ordered
 /// `acronym ASC` (§5.2); no pagination by contract.
-pub async fn partidos(pool: &PgPool) -> Result<Vec<Partido>, DbError> {
-    let rows = sqlx::query_as::<_, PartidoRow>(
-        "SELECT id, acronym, name FROM partido ORDER BY acronym ASC",
+pub async fn parties(pool: &PgPool) -> Result<Vec<Party>, DbError> {
+    let rows = sqlx::query_as::<_, PartyRow>(
+        "SELECT id, acronym, name FROM parties ORDER BY acronym ASC",
     )
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().map(Partido::from).collect())
+    Ok(rows.into_iter().map(Party::from).collect())
 }
 
 #[derive(sqlx::FromRow)]
-struct LegislaturaRow {
+struct LegislatureRow {
     id: String,
     number: i32,
     start_date: NaiveDate,
@@ -39,20 +39,20 @@ struct LegislaturaRow {
 }
 
 #[derive(sqlx::FromRow)]
-struct PartidoRow {
+struct PartyRow {
     id: String,
     acronym: String,
     name: String,
 }
 
-impl From<LegislaturaRow> for Legislatura {
-    fn from(r: LegislaturaRow) -> Self {
+impl From<LegislatureRow> for Legislature {
+    fn from(r: LegislatureRow) -> Self {
         Self { id: r.id, number: r.number, start_date: r.start_date, end_date: r.end_date }
     }
 }
 
-impl From<PartidoRow> for Partido {
-    fn from(r: PartidoRow) -> Self {
+impl From<PartyRow> for Party {
+    fn from(r: PartyRow) -> Self {
         Self { id: r.id, acronym: r.acronym, name: r.name }
     }
 }

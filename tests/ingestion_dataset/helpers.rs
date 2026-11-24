@@ -34,7 +34,7 @@ pub async fn diverging_pool(tag: &str) -> Option<PgPool> {
 }
 
 /// `row_count_detail` of the initiatives freshness row, as jsonb.
-pub async fn iniciativas_detail(pool: &PgPool) -> serde_json::Value {
+pub async fn initiatives_detail(pool: &PgPool) -> serde_json::Value {
     sqlx::query_as::<_, (serde_json::Value,)>(
         "SELECT row_count_detail FROM ingestion_freshness WHERE dataset = 'iniciativas'",
     )

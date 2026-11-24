@@ -21,14 +21,14 @@ use crate::db::DbError;
 /// datasets of the current-legislature replace (FR-31 phase 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dataset {
-    /// `legislatura` rows (reference).
+    /// `legislatures` rows (reference).
     Legislatures,
-    /// `partido` rows (reference).
+    /// `parties` rows (reference).
     Parties,
-    /// `deputado` + `mandato` rows.
+    /// `deputies` + `mandates` rows.
     Deputies,
-    /// `iniciativa`, `author`, `iniciativa_event`, `votacao`,
-    /// `party_block_votes` (A3/A4 rev-5 spelling) and `voto` rows.
+    /// `initiatives`, `author`, `initiative_events`, `roll_calls`,
+    /// `party_block_votes` (A3/A4 rev-5 spelling) and `ballots` rows.
     Initiatives,
 }
 

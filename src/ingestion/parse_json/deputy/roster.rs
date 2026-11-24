@@ -1,10 +1,10 @@
-//! InformacaoBase → `deputado` + `mandato` rows (FR-9).
+//! InformacaoBase → `deputies` + `mandates` rows (FR-9).
 //!
 //! The AR lists every candidate of every list in the same file: substitutes
 //! who never took a seat are included. Only records the AR itself marks as
 //! seated are published as mandates, and every exclusion is counted and
 //! reported, never silently dropped (NFR-11). The RegistoBiografico side is
-//! [`registry`]. A2 topic split inside `parse_json/deputado`.
+//! [`registry`]. A2 topic split inside `parse_json/deputy`.
 
 use std::collections::BTreeSet;
 
@@ -13,7 +13,7 @@ use super::registry::{add_registry_only, same_acronym, seated_ids};
 use super::{BioRegistry, InformacaoBase, RawAffiliation, RawDeputy};
 use crate::db::ingest::{DeputiesRows, DeputyRow, ReferenceRows};
 use crate::domain::norm::norm;
-use crate::domain::{Deputado, DeputadoMandate, Partido, PartyRef};
+use crate::domain::{Deputy, DeputyMandate, Party, PartyRef};
 use crate::ingestion::parse::Target;
 use crate::ingestion::parse_json::{note, opaque, text};
 
@@ -79,7 +79,7 @@ fn pair(
     biographies: &BTreeSet<String>,
     target: &Target,
     skipped: &mut Skipped,
-) -> Option<(DeputyRow, DeputadoMandate)> {
+) -> Option<(DeputyRow, DeputyMandate)> {
     let id = opaque(&deputy.registration_id)?;
     let stated = text(&deputy.legislature_label);
     if stated.is_some() && !same_acronym(&stated, &target.legislature_id) {
@@ -94,12 +94,12 @@ fn pair(
     let short = parliamentary_name(deputy, &name);
     Some((
         person_row(id.clone(), name.clone(), short),
-        DeputadoMandate {
-            deputado_id: id,
+        DeputyMandate {
+            deputy_id: id,
             name,
             party: latest_affiliation(&deputy.affiliations),
             constituency: text(&deputy.constituency),
-            legislatura_id: target.legislature_id.clone(),
+            legislature_id: target.legislature_id.clone(),
         },
     ))
 }
@@ -111,7 +111,7 @@ fn pair(
 /// different); it is internal identity data, never served (FR-10, AD-3).
 fn person_row(id: String, name: String, short: Option<String>) -> DeputyRow {
     DeputyRow {
-        person: Deputado { id, name },
+        person: Deputy { id, name },
         source_url: None,
         short_name: short.clone(),
         short_name_source: short.map(|_| "informacao_base".to_string()),
@@ -164,7 +164,7 @@ fn latest_affiliation(groups: &[RawAffiliation]) -> Option<PartyRef> {
 /// mandate is kept and the group added under its published acronym: dropping
 /// the affiliation would lose a stated fact, inventing a name would add one.
 fn add_unknown_party(
-    parties: &mut Vec<Partido>,
+    parties: &mut Vec<Party>,
     published: &BTreeSet<String>,
     party: &PartyRef,
     warnings: &mut Vec<String>,
@@ -172,7 +172,7 @@ fn add_unknown_party(
     if published.contains(&party.id) || parties.iter().any(|p| p.id == party.id) {
         return;
     }
-    parties.push(Partido {
+    parties.push(Party {
         id: party.id.clone(),
         acronym: party.acronym.clone(),
         name: party.acronym.clone(),

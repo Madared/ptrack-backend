@@ -11,7 +11,7 @@ pub(crate) mod telemetry;
 
 use crate::db::DbError;
 use crate::db::write::Tx;
-use crate::domain::{Initiative, Legislatura, RollCallVote, VoteKind, VoteRecord};
+use crate::domain::{Initiative, Legislature, RollCallVote, VoteKind, VoteRecord};
 
 pub use detail::{resolution_summary_lines, row_count_detail, skip_summary_lines};
 pub use roster::{DeputyIndexRow, DeputyRow, DeputiesRows, ReferenceRows};
@@ -74,7 +74,7 @@ pub struct InitiativeRows {
     /// A4 skip-and-log telemetry of the divergence extraction.
     pub telemetry: SkipTelemetry,
     /// Legislature the export names and dates, for the same FK closure.
-    pub closure: Vec<Legislatura>,
+    pub closure: Vec<Legislature>,
 }
 
 impl InitiativeRows {

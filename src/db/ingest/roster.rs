@@ -5,16 +5,16 @@
 //! paths `db::ingest::{ReferenceRows, DeputyRow, DeputiesRows,
 //! DeputyIndexRow}` are unchanged. Owned by t5.
 
-use crate::domain::{Deputado, DeputadoMandate, Legislatura, Partido};
+use crate::domain::{Deputy, DeputyMandate, Legislature, Party};
 
 /// One printed name the A4 identity index resolved for a diverger row.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct DeputyIndexRow {
     /// Legislature the mandate belongs to.
     pub legislature_id: String,
-    /// Stored `deputado.name_norm` (the exact full-name match key).
+    /// Stored `deputies.name_norm` (the exact full-name match key).
     pub name_norm: String,
-    /// Stored `deputado.short_name_norm` (A4.1 second key), NULL when the
+    /// Stored `deputies.short_name_norm` (A4.1 second key), NULL when the
     /// AR does not publish a short name that differs from the full name.
     pub short_name_norm: Option<String>,
     /// Group acronym of that mandate, when the person sits in a group.
@@ -27,13 +27,13 @@ pub struct DeputyIndexRow {
 #[derive(Debug, Clone, Default)]
 pub struct ReferenceRows {
     /// Legislatures discovered in this payload.
-    pub legislatures: Vec<Legislatura>,
+    pub legislatures: Vec<Legislature>,
     /// Parties / parliamentary groups as published.
-    pub parties: Vec<Partido>,
+    pub parties: Vec<Party>,
 }
 
 impl ReferenceRows {
-    /// The `legislaturas` half of an InformacaoBase parse.
+    /// The `legislatures` half of an InformacaoBase parse.
     pub fn only_legislatures(self) -> ReferenceRows {
         ReferenceRows {
             legislatures: self.legislatures,
@@ -41,7 +41,7 @@ impl ReferenceRows {
         }
     }
 
-    /// The `partidos` half of an InformacaoBase parse.
+    /// The `parties` half of an InformacaoBase parse.
     pub fn only_parties(self) -> ReferenceRows {
         ReferenceRows {
             legislatures: Vec::new(),
@@ -54,7 +54,7 @@ impl ReferenceRows {
 #[derive(Debug, Clone)]
 pub struct DeputyRow {
     /// Person row (opaque cad id + published name).
-    pub person: Deputado,
+    pub person: Deputy,
     /// AR source page, when the payload states one.
     pub source_url: Option<String>,
     /// Published parliamentary short name (A4.1), stored ONLY where the AR
@@ -72,7 +72,7 @@ pub struct DeputiesRows {
     /// Person rows.
     pub deputies: Vec<DeputyRow>,
     /// Person x legislature mandates (contract §5.3).
-    pub mandates: Vec<DeputadoMandate>,
+    pub mandates: Vec<DeputyMandate>,
     /// Reference rows these mandates' foreign keys need (inserted only when
     /// absent, so an authoritative reference replace is never overwritten).
     pub closure: ReferenceRows,
