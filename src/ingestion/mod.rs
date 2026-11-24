@@ -11,6 +11,7 @@ pub mod discovery;
 pub mod fetch;
 pub mod parse;
 pub mod parse_json;
+pub mod parse_xml;
 
 use std::fmt;
 use std::time::Duration;
