@@ -148,7 +148,7 @@ async fn detail(state: &AppState) {    let (status, _, json) = send(state.clone(
     assert_eq!((strs(&d2["events"], "tipo"), d2["events"][1]["date"].clone(), d2["events"][1]["descricao"].clone(), d2["votes_summary"].clone()), ("Discussão na especialidade,Publicação".to_owned(), Value::Null, Value::Null, Value::Null), "dated events first (ASC NULLS LAST default), null date/descricao serialized as null; votes_summary null (A3)");
     assert_eq!(data(state, "/api/v1/iniciativas/i-5").await["authors"], json!([]), "authors key present as []");
     assert_eq!((data(state, "/api/v1/iniciativas/i-3").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-4").await["votes_summary"].clone(), data(state, "/api/v1/iniciativas/i-6").await["votes_summary"].clone()), (Value::Null, Value::Null, json!({"favorable":2,"against":1,"abstention":0,"absent":0,"other":0})), "A3: votacao without stated ballots → null; A4 §6/decision 13: divergence-only ballots also null (a 3-diverger partial must not read like a plenary tally), and a mixed iniciativa's tally is the FR-6 grouping of its vote_source='roll_call' rows only — member_count is never summed in");
-}
+    for id in ["i-2", "i-3", "i-4"] { assert!(key_join(&data(state, &format!("/api/v1/iniciativas/{id}")).await).contains("votes_summary"), "§5.7 (t4b): a null summary is a present wire key, never an absent field ({id})"); } }
 
 /// AC4 + §5.8: name order, party nullable, other+raw_vote, 404/200[], pages.
 async fn votos(state: &AppState) {
