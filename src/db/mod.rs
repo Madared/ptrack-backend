@@ -5,6 +5,7 @@
 pub mod freshness;
 pub mod ingest;
 pub mod pool;
+pub mod quality; // t8: data_quality_check log + crosscheck candidate reads (tech-lead t8 ruling, option a)
 pub mod raw_cache;
 pub mod read;
 pub mod write;

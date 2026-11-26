@@ -1,4 +1,5 @@
 pub mod api;
+pub mod crosscheck;
 pub mod db;
 pub mod domain;
 pub mod ingestion;
