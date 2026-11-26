@@ -68,6 +68,10 @@ pub struct LoggedCheck {
 /// The window is a bind (explicitly cast: named-argument calls cannot infer
 /// sqlx's untyped parameter), never a built string; a re-run inside it reuses
 /// the recorded result instead of dialing the third party again (NFR-9).
+///
+/// Failure statuses replay too: a `source_unavailable` or `parse_error`
+/// verdict is cached like a pass (the third party was already asked), and
+/// `--force` — skipping this read — is the escape hatch to re-measure now.
 pub async fn recent_check(
     pool: &PgPool,
     legislature_id: &str,

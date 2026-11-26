@@ -1,17 +1,17 @@
 //! Pure comparison for FR-28: our recorded state for one roll call against the
-//! independent source's record of the same vote. No I/O here — the source
-//! shape comes from [`super::sources`], our rows from [`crate::db::quality`],
-//! the verdict shapes from [`super::verdict`] (re-exported below, same public
-//! surface as before the A2 split), orchestration from [`super`].
+//! independent source's record of the same vote. No I/O — source shape from
+//! [`super::sources`], our rows from [`crate::db::quality`], verdict shapes
+//! from [`super::verdict`] (re-exported below: same public surface as before
+//! the A2 split), orchestration from [`super`].
 //!
 //! Two granularities, because the record has two (tech-lead A3/A4): group
 //! level (our `party_block_votes` vs the source's bucket for the acronym) and
-//! deputy level (our `ballots` vs the named individuals, spot-checked ≥ 3 with
+//! deputy level (our `ballots` vs the individuals the source names, with
 //! `ballot_kind`/`name_key` on every finding, A4 §8). A group-level-only roll
-//! call is never a discrepancy for lacking deputy rows, and a subject the
-//! source does not list is a note, never a failure (FR-28 `not_covered`).
-//! States compare as PUBLISHED, never re-mapped: `domain::vote::from_raw`
-//! stays the single mapping table (decision 6); this module adds none.
+//! call is never a discrepancy for lacking deputy rows; a subject the source
+//! does not list is a note, never a failure (FR-28 `not_covered`). States
+//! compare as PUBLISHED: `domain::vote::from_raw` stays the single mapping
+//! table (decision 6); this module adds none.
 
 #[cfg(test)]
 mod tests;
@@ -98,10 +98,9 @@ fn block_findings(
     }
 }
 
-/// Deputy-level spot-check: identity plus bucket agreement, with the A4 §8
-/// keys on every line. A person the source does not name is a note, never a
-/// failure — the source's coverage of named individuals is not our data's
-/// verdict (FR-28 `not_covered` rule).
+/// Deputy-level spot-check: identity plus bucket agreement, A4 §8 keys on
+/// every line. A person the source does not name is a note, never a failure
+/// (FR-28 `not_covered` rule).
 fn ballot_findings(
     ballots: &[BallotRow],
     source: &SourceVote,
@@ -121,20 +120,23 @@ fn ballot_findings(
         let printed = row.short_name.clone().unwrap_or_else(|| row.name.clone());
         match find_person(&people, row, &printed) {
             Some((_, _, bucket)) if agrees_with_vote(source, bucket, &row.vote, row.raw_vote.as_deref()) => {
-                checked.push(SpotCheck {
-                    name: printed,
-                    deputy_name: row.name.clone(),
-                    deputy_id: row.deputy_id.clone(),
-                    source_bucket: bucket.to_string(),
-                    ballot_kind: row.ballot_kind.clone(),
-                    name_key: row.name_key.clone(),
-                });
+                checked.push(spot(row, printed, bucket));
             }
             Some((_, _, bucket)) => out.push(ballot_finding(row, &printed, bucket)),
             None => notes.push(format!("{}: not named by the source", printed)),
         }
     }
     checked
+}
+
+/// One verified identity, carrying the A4 §8 audit keys and the source bucket
+/// it agreed with (the evidence a pass must show).
+fn spot(row: &BallotRow, printed: String, bucket: &str) -> SpotCheck {
+    SpotCheck {
+        name: printed, deputy_name: row.name.clone(), deputy_id: row.deputy_id.clone(),
+        source_bucket: bucket.to_string(), ballot_kind: row.ballot_kind.clone(),
+        name_key: row.name_key.clone(),
+    }
 }
 
 /// The source entry that states this deputy: by printed name first (the
@@ -151,9 +153,7 @@ fn find_person<'a>(
     if row.name_key == "parliamentary_name" {
         return None;
     }
-    people
-        .iter()
-        .find(|(name, acronym, _)| norm(name) == norm(&row.name) && norm(acronym) == norm_of_party(row))
+    people.iter().find(|(name, acronym, _)| norm(name) == norm(&row.name) && norm(acronym) == norm_of_party(row))
 }
 
 /// Our affiliation at vote time, normalized (empty when the record omits it).

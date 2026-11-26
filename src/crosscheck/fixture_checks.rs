@@ -85,8 +85,11 @@ fn exit_codes_follow_the_documented_table() {
 }
 
 #[test]
-fn the_json_flag_and_help_shortcircuit_stay_in_the_transport() {
-    let args = ["--all".to_string(), "--json".to_string()];
-    assert!(args.iter().any(|a| a == "--json"));
-    assert_eq!(Options::from_args(&args).unwrap().target, Target::All);
+fn the_json_flag_is_transport_only_and_leaves_the_scope_parse_alone() {
+    // `--json` must not change what is checked: same scope, same force as
+    // without it (the transport decides rendering, not the crosscheck).
+    let with = Options::from_args(&["--all".into(), "--json".into()]).unwrap();
+    let without = Options::from_args(&["--all".into()]).unwrap();
+    assert_eq!(with, without, "--json is invisible to Options parsing");
+    assert_eq!(with.target, Target::All);
 }

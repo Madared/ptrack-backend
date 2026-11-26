@@ -48,7 +48,7 @@ async fn check_one(
     if let Some(replayed) = replay(pool, &legislature.id, force).await? {
         return Ok(replayed);
     }
-    let report = measure(pool, source, &legislature.id).await.into_report();
+    let report = measure(pool, source, &legislature.id).await?.into_report();
     write_log(pool, &report).await
 }
 
@@ -101,27 +101,24 @@ async fn replay(
     }))
 }
 
-/// Select a candidate, ask the source, compare. Every failure path ends in a
-/// status, never a panic and never a silent pass.
-async fn measure(pool: &PgPool, source: &mut OpenAr, legislature_id: &str) -> Outcome {
-    let candidates = match quality::candidates(pool, legislature_id).await {
-        Ok(rows) => rows,
-        Err(error) => {
-            return Outcome::failed(legislature_id, "no_data", format!("candidate read failed: {error}"))
-        }
-    };
+/// Select a candidate, ask the source, compare. Every source-side failure
+/// path ends in a status; a failed read of OUR database is a tool failure
+/// (exit 2), never `no_data` — that status is reserved for zero ingested
+/// votes, the t5/t6 defect signal (QA failure-path list).
+async fn measure(pool: &PgPool, source: &mut OpenAr, legislature_id: &str) -> Result<Outcome, CheckError> {
+    let candidates = quality::candidates(pool, legislature_id).await?;
     let Some(candidate) = candidates.first() else {
-        return Outcome::failed(legislature_id, "no_data", "no roll call with a recorded outcome".into());
+        return Ok(Outcome::failed(legislature_id, "no_data", "no roll call with a recorded outcome".into()));
     };
-    match source.vote(&candidate.roll_call_id, &candidate.initiative_id).await {
-        Ok(Some(vote)) => measured(pool, legislature_id, candidate, &vote).await,
+    Ok(match source.vote(&candidate.roll_call_id, &candidate.initiative_id).await {
+        Ok(Some(vote)) => return measured(pool, legislature_id, candidate, &vote).await,
         Ok(None) => Outcome::failed(
             legislature_id,
             "not_covered",
             format!("the source holds no record of vote {}", candidate.roll_call_id),
         ),
         Err(error) => Outcome::failed(legislature_id, status_for(&error), error.to_string()),
-    }
+    })
 }
 
 /// Error-to-status mapping (the migration's CHECK vocabulary): a changed
@@ -134,21 +131,19 @@ fn status_for(error: &CheckError) -> &'static str {
     }
 }
 
-/// Compare the two records of one vote. A failed read of OUR side ends as
-/// `no_data`, the status that says nothing was compared.
+/// Compare the two records of one vote. A failed read of OUR side is a tool
+/// failure (`Db`, exit 2), never `no_data` — that status is reserved for
+/// zero ingested votes (the t5/t6 defect signal).
 async fn measured(
     pool: &PgPool,
     legislature_id: &str,
     candidate: &quality::Candidate,
     vote: &SourceVote,
-) -> Outcome {
-    let blocks = quality::group_blocks(pool, &candidate.roll_call_id).await;
-    let ballots = quality::ballots(pool, &candidate.roll_call_id).await;
-    let (Ok(blocks), Ok(ballots)) = (blocks, ballots) else {
-        return Outcome::failed(legislature_id, "no_data", "our side could not be read".into());
-    };
+) -> Result<Outcome, CheckError> {
+    let blocks = quality::group_blocks(pool, &candidate.roll_call_id).await?;
+    let ballots = quality::ballots(pool, &candidate.roll_call_id).await?;
     let verdict = compare::compare(candidate.result.as_deref(), &blocks, &ballots, vote);
-    Outcome::verdict(legislature_id, candidate, vote, verdict, blocks.len(), ballots.len())
+    Ok(Outcome::verdict(legislature_id, candidate, vote, verdict, blocks.len(), ballots.len()))
 }
 
 #[cfg(test)]
