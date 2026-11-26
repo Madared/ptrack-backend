@@ -120,8 +120,17 @@ async fn measure(pool: &PgPool, source: &mut OpenAr, legislature_id: &str) -> Ou
             "not_covered",
             format!("the source holds no record of vote {}", candidate.roll_call_id),
         ),
-        Err(CheckError::Parse(reason)) => Outcome::failed(legislature_id, "parse_error", reason),
-        Err(error) => Outcome::failed(legislature_id, "source_unavailable", error.to_string()),
+        Err(error) => Outcome::failed(legislature_id, status_for(&error), error.to_string()),
+    }
+}
+
+/// Error-to-status mapping (the migration's CHECK vocabulary): a changed
+/// shape is `parse_error`, anything else means the source could not be
+/// measured at all — never a silent pass, never a failure of our data.
+fn status_for(error: &CheckError) -> &'static str {
+    match error {
+        CheckError::Parse(_) => "parse_error",
+        _ => "source_unavailable",
     }
 }
 
@@ -140,4 +149,22 @@ async fn measured(
     };
     let verdict = compare::compare(candidate.result.as_deref(), &blocks, &ballots, vote);
     Outcome::verdict(legislature_id, candidate, vote, verdict, blocks.len(), ballots.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::status_for;
+    use crate::crosscheck::CheckError;
+
+    #[test]
+    fn a_transport_failure_maps_to_source_unavailable_never_a_silent_pass() {
+        assert_eq!(status_for(&CheckError::Unreachable("refused".into())), "source_unavailable");
+        let db_error = crate::db::DbError::UnknownDataset("down".into());
+        assert_eq!(status_for(&CheckError::Db(db_error)), "source_unavailable");
+    }
+
+    #[test]
+    fn a_changed_source_shape_maps_to_parse_error() {
+        assert_eq!(status_for(&CheckError::Parse("`aFavor` is no longer a list".into())), "parse_error");
+    }
 }

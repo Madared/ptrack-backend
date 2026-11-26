@@ -33,6 +33,9 @@ pub struct OpenAr {
     client: Client,
     root: Url,
     last_request: Option<Instant>,
+    /// NFR-9 pacing, injectable only for tests (production uses the consts).
+    polite_gap: Duration,
+    retry_delays: &'static [Duration],
 }
 
 impl OpenAr {
@@ -44,7 +47,27 @@ impl OpenAr {
             .build()
             .map_err(|e| CheckError::Unreachable(format!("cannot build HTTP client: {e}")))?;
         let root = Url::parse(OPENAR_API).map_err(|e| CheckError::Unreachable(e.to_string()))?;
-        Ok(OpenAr { client, root, last_request: None })
+        Ok(OpenAr {
+            client,
+            root,
+            last_request: None,
+            polite_gap: POLITE_GAP,
+            retry_delays: &RETRY_DELAYS,
+        })
+    }
+
+    /// Test-only seam: the same bounded-retry loop against a base URL and
+    /// millisecond timings, so the unreachable path is proven offline, fast
+    /// and deterministic (a local accept-and-close endpoint, not the network).
+    #[cfg(test)]
+    pub fn for_test(root: &str, gap: Duration, delays: &'static [Duration]) -> Result<OpenAr, CheckError> {
+        let client = Client::builder()
+            .user_agent(USER_AGENT)
+            .timeout(REQUEST_TIMEOUT)
+            .build()
+            .map_err(|e| CheckError::Unreachable(format!("cannot build HTTP client: {e}")))?;
+        let root = Url::parse(root).map_err(|e| CheckError::Unreachable(e.to_string()))?;
+        Ok(OpenAr { client, root, last_request: None, polite_gap: gap, retry_delays: delays })
     }
 
     /// GET the source's record for one vote. `Ok(None)` means the source does
@@ -79,7 +102,7 @@ impl OpenAr {
     /// pass (A1: a CLI may exit non-zero, it may not panic).
     async fn get(&mut self, url: &str) -> Result<Option<String>, CheckError> {
         let mut reason = String::from("no attempt made");
-        for pause in RETRY_DELAYS.iter().map(Some).chain(std::iter::once(None)) {
+        for pause in self.retry_delays.iter().map(Some).chain(std::iter::once(None)) {
             self.be_polite().await;
             reason = match self.client.get(url).send().await {
                 Ok(response) => match response.status() {
@@ -105,14 +128,64 @@ impl OpenAr {
         Err(CheckError::Unreachable(reason))
     }
 
-    /// Keep at least `POLITE_GAP` between two requests (NFR-9).
+    /// Keep at least `self.polite_gap` between two requests (NFR-9).
     async fn be_polite(&mut self) {
         if let Some(since) = self.last_request {
             let elapsed = since.elapsed();
-            if elapsed < POLITE_GAP {
-                tokio::time::sleep(POLITE_GAP - elapsed).await;
+            if elapsed < self.polite_gap {
+                tokio::time::sleep(self.polite_gap - elapsed).await;
             }
         }
         self.last_request = Some(Instant::now());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crosscheck::outcome::Outcome;
+    use crate::crosscheck::{exit_code, CheckError};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    /// A local endpoint that accepts each connection and closes it without
+    /// answering: a deterministic transport failure (no DNS, no firewall,
+    /// no dependence on a blackholed host's timing), counted per attempt.
+    #[tokio::test]
+    async fn an_unreachable_source_retries_bounded_times_and_fails_loudly() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&attempts);
+        let closer = tokio::spawn(async move {
+            while let Ok((socket, _)) = listener.accept().await {
+                counter.fetch_add(1, Ordering::SeqCst);
+                drop(socket);
+            }
+        });
+
+        let root = format!("http://127.0.0.1:{port}/v1");
+        let delays: &'static [Duration] = Box::leak(Box::new([Duration::from_millis(2), Duration::from_millis(2)]));
+        let mut source = OpenAr::for_test(&root, Duration::from_millis(1), delays).expect("test client");
+        let error = source.vote("1", "2").await.expect_err("unreachable must be an error, never a pass");
+        assert!(matches!(error, CheckError::Unreachable(_)), "transport failure maps to Unreachable: {error}");
+        assert_eq!(attempts.load(Ordering::SeqCst), 1 + delays.len(), "three bounded attempts, no more");
+        closer.abort();
+    }
+
+    /// The measured failure becomes the `source_unavailable` report status
+    /// (exit 2 per `--help`): no panic, no silent pass, both URLs printable.
+    #[test]
+    fn an_unreachable_verdict_reports_source_unavailable_and_exits_two() {
+        let outcome = Outcome::failed(
+            "XVII",
+            "source_unavailable",
+            CheckError::Unreachable("connection closed".into()).to_string(),
+        )
+        .into_report();
+        assert_eq!(outcome.status, "source_unavailable");
+        assert_eq!(exit_code(std::slice::from_ref(&outcome), None), 2);
+        assert!(outcome.line().contains("source_unavailable"), "the operator line shows it");
+        assert!(outcome.detail().is_some(), "the failure reason is auditable");
     }
 }
