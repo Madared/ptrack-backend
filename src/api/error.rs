@@ -117,6 +117,8 @@ mod tests {
     async fn body(err: ApiError) -> (StatusCode, serde_json::Value) {
         let response = err.into_response();
         let status = response.status();
+        // Bare media type here; the §1 charset parameter is appended by
+        // `content_type::add_charset` at the router layer (contract §1).
         assert_eq!(response.headers()[CONTENT_TYPE], "application/json");
         let max = usize::MAX;
         let bytes = axum::body::to_bytes(response.into_body(), max)
