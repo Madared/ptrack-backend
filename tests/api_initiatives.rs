@@ -4,8 +4,8 @@
 //! scratch DB — A3/A4 proof via fixture-inserted `ballots` rows (never t5/t6 data).
 
 use axum::body::Body;
-use axum::http::{HeaderMap, Method, Request, StatusCode};
-use ptrack_backend::api::envelope;
+use axum::http::{HeaderMap, Method, Request, StatusCode, header::CONTENT_TYPE};
+use ptrack_backend::api::{content_type, envelope};
 use ptrack_backend::state::{AppState, SchemaState};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -58,7 +58,7 @@ async fn t4_mounts_answer_503_fr3_json_when_db_is_down() {
         let (status, headers, json) = send(AppState::test_state_ready(), uri).await;
         assert_eq!((status, code(&json)), (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"), "{uri}");
         assert!(json["error"].get("details").is_none(), "no details on 503 (§3)");
-        assert_eq!(headers[axum::http::header::CONTENT_TYPE], "application/json", "{uri}");
+        assert_eq!(headers[CONTENT_TYPE], content_type::JSON_UTF8, "{uri}");
     }
     let response = ptrack_backend::api::root_router(AppState::test_state_ready())
         .oneshot(Request::builder().method(Method::POST).uri("/api/v1/iniciativas").body(Body::empty()).expect("request")).await.expect("service");

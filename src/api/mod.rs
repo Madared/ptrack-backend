@@ -4,6 +4,7 @@
 //! ops-only `/readyz` probe, FR-3-shaped rejections, and frontend CORS.
 //! t3/t4 fill their own stub files — this file never changes for them.
 
+pub mod content_type;
 pub mod cors;
 pub mod deputies;
 pub mod envelope;
@@ -17,7 +18,7 @@ pub mod reference;
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{self, from_fn_with_state};
 use axum::routing::get;
 
 use crate::api::error::ApiError;
@@ -49,8 +50,10 @@ async fn readyz(State(state): State<AppState>) -> Result<StatusCode, ApiError> {
 
 /// Root_router builds the served app.
 ///
-/// Layer order (outermost last): CORS answers `/api/v1` preflights before
-/// the gate could 503 them; the gate wraps the whole `/api/v1` nest via
+/// Layer order (outermost last): the charset layer rewrites every JSON
+/// `content-type` to the contract §1 `application/json; charset=utf-8`;
+/// CORS answers `/api/v1` preflights before the gate could 503 them; the
+/// gate wraps the whole `/api/v1` nest via
 /// `.layer` — not `.route_layer`, which axum 0.8 does NOT apply to router
 /// fallbacks — so unknown `/api/v1` paths are gated (503 before routing,
 /// A1 §3) and, once ready, still answer the FR-3 `not_found` shape (§3).
@@ -67,6 +70,7 @@ pub fn root_router(state: AppState) -> Router {
         .fallback(|| async { ApiError::NotFound })
         .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
         .layer(cors::layer())
+        .layer(middleware::from_fn(content_type::add_charset))
         .with_state(state)
 }
 

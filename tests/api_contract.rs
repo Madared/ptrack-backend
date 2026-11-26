@@ -4,8 +4,8 @@
 //! a PTRACK_DB_TESTING=1-gated live-DB section (spec AC3–AC5, AC6, AC8).
 
 use axum::body::Body;
-use axum::http::{HeaderMap, Method, Request, StatusCode};
-use ptrack_backend::api::{cors, envelope};
+use axum::http::{HeaderMap, Method, Request, StatusCode, header::CONTENT_TYPE};
+use ptrack_backend::api::{content_type, cors, envelope};
 use ptrack_backend::state::AppState;
 use serde_json::Value;
 use tower::ServiceExt;
@@ -43,7 +43,7 @@ async fn gated_api_returns_503_fr3_json_everywhere() {
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{uri}");
         assert_eq!(code(&json), "service_unavailable", "{uri}");
         assert!(json["error"].get("details").is_none(), "503 has no details");
-        assert_eq!(headers[axum::http::header::CONTENT_TYPE], "application/json");
+        assert_eq!(headers[CONTENT_TYPE], content_type::JSON_UTF8, "{uri}");
         not_html(&json);
     }
 }
@@ -63,7 +63,7 @@ async fn ready_router_answers_fr3_shapes_for_unknown_path_and_method() {
     // POST a GET-only endpoint: 405 with JSON body, never empty/HTML (§3).
     let (status, headers, json) = send(s.clone(), Method::POST, "/api/v1/meta", vec![]).await;
     assert_eq!((status, code(&json)), (StatusCode::METHOD_NOT_ALLOWED, "invalid_parameter"));
-    assert_eq!(headers[axum::http::header::CONTENT_TYPE], "application/json");
+    assert_eq!(headers[CONTENT_TYPE], content_type::JSON_UTF8);
     // Root scope: /readyz is GET-only; unknown root paths 404; /hello is gone.
     let (status, _, json) = send(s.clone(), Method::POST, "/readyz", vec![]).await;
     assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
@@ -153,11 +153,11 @@ async fn post_is_rejected_with_fr3_shape() {
 #[tokio::test]
 async fn live_readyz_200_and_full_meta_shape() {
     let Some(state) = live_state().await else { return };
-    let (status, _, _) = send(state.clone(), Method::GET, "/readyz", vec![]).await;
-    assert_eq!(status, StatusCode::OK, "live DB + ready schema => 200");
+    let (status, headers, _) = send(state.clone(), Method::GET, "/readyz", vec![]).await;
+    assert_eq!((status, headers.get(CONTENT_TYPE).is_some()), (StatusCode::OK, false), "live /readyz 200 is status-only (§5.10)");
 
-    let (status, _, json) = send(state.clone(), Method::GET, "/api/v1/meta", vec![]).await;
-    assert_eq!(status, StatusCode::OK);
+    let (status, headers, json) = send(state.clone(), Method::GET, "/api/v1/meta", vec![]).await;
+    assert_eq!((status, headers[CONTENT_TYPE].to_str().ok()), (StatusCode::OK, Some(content_type::JSON_UTF8)), "live 2xx carries the §1 charset");
     envelope::assert_envelope(&json);
     let d = &json["data"];
     assert_eq!((d["service"].as_str(), d["api_version"].as_str()), (Some("ptrack-api"), Some("v1")));

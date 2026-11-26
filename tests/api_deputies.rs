@@ -5,8 +5,8 @@
 //! below — A3 behaviour proof via fixture-inserted `ballots` rows.
 
 use axum::body::Body;
-use axum::http::{HeaderMap, Method, Request, StatusCode};
-use ptrack_backend::api::envelope;
+use axum::http::{HeaderMap, Method, Request, StatusCode, header::CONTENT_TYPE};
+use ptrack_backend::api::{content_type, envelope};
 use ptrack_backend::state::{AppState, SchemaState};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -71,7 +71,7 @@ async fn t3_mounts_answer_503_fr3_json_when_db_is_down() {
         let (status, headers, json) = send(AppState::test_state_ready(), Method::GET, uri).await;
         assert_eq!((status, code(&json)), (StatusCode::SERVICE_UNAVAILABLE, "service_unavailable"), "{uri}");
         assert!(json["error"].get("details").is_none(), "no details on 503 (§3)");
-        assert_eq!(headers[axum::http::header::CONTENT_TYPE], "application/json", "{uri}");
+        assert_eq!(headers[CONTENT_TYPE], content_type::JSON_UTF8, "{uri}");
     }
     let (status, _, json) = send(AppState::test_state_ready(), Method::POST, "/api/v1/deputados").await;
     assert_eq!((status, code(&json)), (StatusCode::METHOD_NOT_ALLOWED, "invalid_parameter"), "405 pattern (QA-accepted)");
@@ -155,7 +155,7 @@ async fn detail(state: &AppState) {
     let (status, headers, json) = send(state.clone(), Method::GET, "/api/v1/deputados/9999").await;
     assert_eq!((status, code(&json)), (StatusCode::NOT_FOUND, "not_found"));
     assert!(json["error"].get("details").is_none(), "no details on 404 (§3)");
-    assert_eq!(headers[axum::http::header::CONTENT_TYPE], "application/json");
+    assert_eq!(headers[CONTENT_TYPE], content_type::JSON_UTF8, "404 error model (§3)");
     let d = data(state, "/api/v1/deputados/1001").await;
     assert_eq!((d["legislatura_id"].as_str(), d["source_url"].as_str()), (Some("l-17"), Some("https://www.parlamento.pt/DeputadoGP/Paginas/Biografia.aspx?BID=1001")), "most recent mandate; source_url derived from the cad id, not the stated column");
     assert_eq!(key_join(&d), "constituency,id,legislatura_id,name,party,source_url");
