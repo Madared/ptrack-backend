@@ -12,8 +12,8 @@ use serde_json::Value;
 
 use crate::api::envelope::{self, Attribution};
 use crate::api::error::ApiError;
-use crate::api::pagination::{PageParams, query_params, query_value};
-use crate::db::{self, read::deputies::{DeputyDetail, MandateFilter}, read::votes::VoteRow};
+use crate::api::pagination::{PageParams, check_encoding, query_params, query_value};
+use crate::db::{self, read::deputies::MandateFilter, read::votes::VoteRow};
 use crate::domain::{DeputyMandate, PartyRef};
 use crate::state::AppState;
 
@@ -40,13 +40,27 @@ struct DeputyDto {
     legislature_id: String,
 }
 
-/// DetailDto is §5.4: the list-row fields plus `source_url`.
+/// DetailDto is §5.4: the list-row fields plus `source_url` (always non-null, §1).
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct DetailDto {
     #[serde(flatten)]
     mandate: DeputyDto,
-    source_url: Option<String>,
+    source_url: String,
+}
+
+const BIOGRAPHY_TEMPLATE: &str = "https://www.parlamento.pt/DeputadoGP/Paginas/Biografia.aspx?BID=";
+
+/// Biography_url derives §5.4 `source_url` from the cad id at the endpoint
+/// layer (AD-3): the AR publishes no per-person URL, so `deputies.source_url`
+/// stays stated-only (FR-8); the opaque id is appended only while ASCII
+/// alphanumeric, else the open-data page — §5.4's string is always non-null.
+fn biography_url(cad_id: &str) -> String {
+    if !cad_id.is_empty() && cad_id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        format!("{BIOGRAPHY_TEMPLATE}{cad_id}")
+    } else {
+        envelope::SOURCE_URL.to_string()
+    }
 }
 
 /// VoteDto is one §5.5 ballot row (FR-6 vocabulary + conditional raw_vote).
@@ -66,12 +80,6 @@ impl From<DeputyMandate> for DeputyDto {
     fn from(m: DeputyMandate) -> Self {
         let party = m.party.map(|p: PartyRef| PartyDto { id: p.id, acronym: p.acronym });
         Self { id: m.deputy_id, name: m.name, party, constituency: m.constituency, legislature_id: m.legislature_id }
-    }
-}
-
-impl From<DeputyDetail> for DetailDto {
-    fn from(d: DeputyDetail) -> Self {
-        Self { mandate: DeputyDto::from(d.mandate), source_url: d.source_url }
     }
 }
 
@@ -125,28 +133,6 @@ impl<S: Send + Sync> FromRequestParts<S> for DeputyId {
     }
 }
 
-/// Check_encoding rejects raw query values whose `%` escapes are not two
-/// hex digits: malformed percent-encoding is a 400 `invalid_parameter`,
-/// not t2's lenient verbatim pass-through (which would search `%ZZ`).
-fn check_encoding(raw: Option<&str>) -> Result<(), ApiError> {
-    for pair in raw.unwrap_or("").split('&') {
-        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        let b = value.as_bytes();
-        let mut i = 0;
-        while i < b.len() {
-            if b[i] == b'%' {
-                if i + 2 >= b.len() || !b[i + 1].is_ascii_hexdigit() || !b[i + 2].is_ascii_hexdigit() {
-                    return Err(ApiError::invalid_param(key, "malformed percent-encoding"));
-                }
-                i += 3;
-            } else {
-                i += 1;
-            }
-        }
-    }
-    Ok(())
-}
-
 /// List serves §5.3: mandate rows, decision-2 ordering, real
 /// `total_items` over the same filtered set (FR-4).
 async fn list(
@@ -161,15 +147,16 @@ async fn list(
     Ok(envelope::ok_page(data, attribution, query.page.meta(total)))
 }
 
-/// Detail serves §5.4: most recent mandate + `source_url`; unknown id is
-/// the FR-3 `not_found`.
+/// Detail serves §5.4: most recent mandate + derived `source_url`; unknown id → FR-3 `not_found`.
 async fn detail(
     State(state): State<AppState>,
     id: DeputyId,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let row = db::read::deputies::detail(&state.pool, &id.0).await?.ok_or(ApiError::NotFound)?;
+    let source_url = biography_url(&row.mandate.deputy_id);
     let attribution = Attribution::current(&state.pool).await?;
-    Ok(envelope::ok(envelope::json_of(DetailDto::from(row))?, attribution))
+    let dto = DetailDto { mandate: DeputyDto::from(row.mandate), source_url };
+    Ok(envelope::ok(envelope::json_of(dto)?, attribution))
 }
 
 /// Votes serves §5.5: ballots across all mandates, `vote_date DESC`.
@@ -195,4 +182,18 @@ pub fn router() -> Router<AppState> {
         .route("/deputados", get(list))
         .route("/deputados/{id}", get(detail))
         .route("/deputados/{id}/votos", get(votes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn biography_url_derives_bid_only_for_ascii_alphanumeric_cad_ids() {
+        assert_eq!(biography_url("1024"), "https://www.parlamento.pt/DeputadoGP/Paginas/Biografia.aspx?BID=1024");
+        assert_eq!(biography_url("a&b"), envelope::SOURCE_URL, "reserved bytes: never parsed or encoded");
+        assert_eq!(biography_url("10 24"), envelope::SOURCE_URL, "space likewise");
+        assert_eq!(biography_url(""), envelope::SOURCE_URL, "empty id");
+        assert_eq!(biography_url("7408\u{e7}"), envelope::SOURCE_URL, "non-ASCII id");
+    }
 }

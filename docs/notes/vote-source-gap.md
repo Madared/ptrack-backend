@@ -213,9 +213,10 @@ guess. One `deputados` replace closes it, and any full run does it in FR-14 orde
    `Ausência` land as `vote='other'` with the published label preserved in `raw_vote` (contract §4
    behaviour; 11 393 live rows). Fixing it means extending the single mapping table in
    `domain/vote.rs` (t1's file): a tech-lead call, not an ingestion-local second table.
-2. **Per-deputy page URLs.** `deputado.source_url` is `NULL` for the current legislature: neither
-   `InformacaoBase` nor `RegistoBiografico` publishes a per-person URL, and constructing
-   `Biografia.aspx?BID=<cadid>` offline is forbidden (FR-7); the dataset page is stored instead.
+2. **Per-deputy page URLs — CLOSED (deputy-source-url).** Neither `InformacaoBase` nor
+   `RegistoBiografico` publishes a per-person URL, so `deputies.source_url` stays stated-only
+   (NULL today); FR-7's no-construction rule narrows to token-bearing download URLs, and §5.4's
+   `source_url` is derived at the endpoint layer from the cad id (`api::deputies::biography_url`).
 3. **`legislatura.id` is the roman label** (`XVII`) — the only identifier present in every file
    family. `DataInicioleg` is the legislature start; `DataFimleg` is a **session** boundary and is
    NOT written as `legislatura.end_date`.
