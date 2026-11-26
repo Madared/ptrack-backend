@@ -1,9 +1,9 @@
 {
   "data_as_of": "2026-11-24T18:56:07Z",
-  "capture_commit": "5d3fdd316422b492ba237613190b0edbf926f00a",
-  "capture_branch": "task/t6b-names-per-legislature",
-  "recaptured_on": "2026-11-24",
-  "recapture_reason": "POLICY R2 re-capture for migration 0061 (tech-lead ruling A6, tech-lead-approved event: a migration that changes data semantics): the baseline now carries the per-legislature name table, so the seed schema is 0001..0061 instead of 0001..0060. No served field moved — the only body diffs against the previous capture are the freshness timestamps and the `deputados` export URL that the roster restatement advanced, because A6 keeps the parliamentary name internal (FR-10, AD-3).",
+  "capture_commit": "96d001d4924ff043d96c2b33a61c57d6d801fd22",
+  "capture_branch": "task/deputy-source-url",
+  "recaptured_on": "2026-11-26",
+  "recapture_reason": "POLICY R2 re-capture, tech-lead-authorized for item deputy-source-url: null → contract-conformant derived URL. §5.4 deputado detail now serves `source_url` composed at the endpoint layer from the cad id (Biografia.aspx?BID=<cadid>), so only tests/golden/before/deputy_detail.json moved; the other nine bodies are byte-identical and the seed, data_as_of and counts are unchanged from the 2026-11-24 recapture (migration 0061, tech-lead ruling A6).",
   "seed": "tests/golden/seed/golden_seed.sql.gz",
   "counts": {
     "author": 55431,
@@ -22,6 +22,7 @@
     "Captured from a seeded scratch DB, never the live ptrack: the previous committed seed restored, this branch's migrations applied through the in-code runner (0061 included), then each roster's parliamentary names restated through the REAL `deputados` write path from the cached payloads (A6 R2.3: 0061 copies no data, a roster replace restates its own rows). `ingestion_freshness.source_url` is `path=FAKE` redacted; no unredacted portal token is in the committed bytes.",
     "The baseline therefore includes the 0061 schema: `deputies` has no `short_name*` columns and `deputy_parliamentary_names` exists with 537 rows (XVII 263, XVI 274). That table is not endpoint-relevant (FR-10, AD-3: never served), so `state::TABLES` still pins the ten served tables; its count is recorded here because the seed carries it.",
     "raw_fetch data is excluded (ingestion cache, not API-served; keeps the committed dump at ~2.3 MB, inside POLICY's ~5 MB bound). Its DDL is kept, so the seed schema is exactly this branch's migrations and the golden gate never has to migrate anything.",
-    "The II roster is not part of this state: the live database never published a II `deputados` replace, and inventing one here would be a data copy in disguise (A4.1 1b provenance rule)."
+    "The II roster is not part of this state: the live database never published a II `deputados` replace, and inventing one here would be a data copy in disguise (A4.1 1b provenance rule).",
+    "Partial re-capture 2026-11-26: the restored seed was served by commit 96d001d and only `/api/v1/deputados/7408` was re-written; `git diff` over tests/golden/before/ shows exactly one body changed (source_url null → the derived Biografia URL), as POLICY R2 requires."
   ]
 }
