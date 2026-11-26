@@ -41,6 +41,37 @@ fn vote_favorable_variants() {
 }
 
 #[test]
+fn vote_detalhe_line_label_a_favor_is_favorable() {
+    // FR-6 defect D1: the `detalhe` line-label family the AR publishes
+    // (`A Favor`, `Contra`, `Abstenção`, `Ausência`) is the same vocabulary,
+    // so a line label normalizes instead of landing as `other`.
+    assert_eq!(mapped("A Favor"), "favorable");
+    assert_eq!(mapped("a favor"), "favorable"); // the lowercase detalhe prints
+    assert_eq!(mapped("«A FAVOR»"), "favorable"); // decoration + case
+    assert_eq!(VoteKind::from_raw("A Favor").1, None, "mapped ⇒ no raw_vote");
+    // A label that only mentions the phrase is not the published label.
+    assert_eq!(mapped("A Favor nominal"), "other");
+}
+
+#[test]
+fn vote_detalhe_line_label_ausencia_is_absent() {
+    assert_eq!(mapped("Ausência"), "absent");
+    assert_eq!(mapped("ausencia"), "absent");
+    assert_eq!(mapped("Ausências"), "absent"); // the `ausencias` spelling
+    assert_eq!(mapped("«Ausência»"), "absent");
+    assert_eq!(VoteKind::from_raw("Ausência").1, None, "mapped ⇒ no raw_vote");
+}
+
+#[test]
+fn vote_detalhe_line_label_family_maps_whole() {
+    // The four labels of one printed line family, all four states.
+    assert_eq!(mapped("A Favor"), "favorable");
+    assert_eq!(mapped("Contra"), "against");
+    assert_eq!(mapped("Abstenção"), "abstention");
+    assert_eq!(mapped("Ausência"), "absent");
+}
+
+#[test]
 fn vote_against_variants() {
     assert_eq!(mapped("Voto Contra"), "against");
     assert_eq!(mapped("contra"), "against");
