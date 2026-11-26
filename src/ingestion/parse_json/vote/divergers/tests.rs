@@ -50,6 +50,24 @@ fn group_lines_never_produce_ballots() {
 }
 
 #[test]
+fn a_favor_and_ausencia_line_labels_map_like_the_rest_of_the_family() {
+    // FR-6 defect D1: a diverger printed under `A Favor` is a favorable
+    // ballot, under `Ausência` an absent one — the line-label family shares
+    // the single mapping table, so neither keeps a raw_vote (§4).
+    let rows = run("A Favor: Maria Silva (PS)");
+    assert_eq!(rows.ballots[0].vote, VoteKind::Favorable);
+    assert_eq!(rows.ballots[0].raw_vote, None);
+    assert_eq!(
+        rows.ballots[0].provenance.as_deref(),
+        Some("Maria Silva (PS) under \"A Favor\""),
+        "the printed label stays verbatim in the provenance"
+    );
+    let absent = run("Ausência: Maria Silva (PS)");
+    assert_eq!(absent.ballots[0].vote, VoteKind::Absent);
+    assert_eq!(absent.ballots[0].raw_vote, None);
+}
+
+#[test]
 fn unmapped_label_is_other_with_the_label_verbatim_never_favorable() {
     let rows = run("Votos favoraveis: Maria Silva (PS)");
     let ballot = &rows.ballots[0];

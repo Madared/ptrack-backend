@@ -95,15 +95,20 @@ fn party_blocks_are_captured_and_no_ballot_is_invented() {
     assert_eq!(data.party_votes.len(), 10, "{:?}", data.party_votes);
     assert_eq!(kind(VoteKind::Against), 2);
     assert_eq!(kind(VoteKind::Abstention), 1);
-    assert_eq!(kind(VoteKind::Absent), 1, "ausencias names the absent group");
-    // The block vocabulary is not the ballot vocabulary: `A Favor` and
-    // `Ausência` stay unmapped in the single FR-6 table and are preserved
-    // verbatim in raw_vote instead of being reinterpreted (contract §4).
-    assert_eq!(kind(VoteKind::Other), 6);
-    let other = data.party_votes.iter().find(|p| p.vote == VoteKind::Other).unwrap();
-    assert_eq!(other.raw_vote.as_deref(), Some("A Favor"));
+    assert_eq!(kind(VoteKind::Absent), 2, "the ausencias list AND the `Ausência` line");
+    // D1 (FR-6): the `detalhe` line labels ARE the vote vocabulary, so the
+    // published family normalizes; nothing in this fixture is `other`.
+    assert_eq!(kind(VoteKind::Favorable), 5, "both `A Favor` lines");
+    assert_eq!(kind(VoteKind::Other), 0);
+    assert!(
+        data.party_votes.iter().all(|p| p.raw_vote.is_none()),
+        "a mapped kind keeps no raw_vote (§4)"
+    );
     assert!(data.party_votes.iter().all(|p| p.member_count.is_none()), "counts are never invented");
-    assert!(warnings.iter().any(|w| w.contains("unmapped AR block label")));
+    assert!(
+        !warnings.iter().any(|w| w.contains("unmapped AR block label")),
+        "the published label family maps: {warnings:?}"
+    );
 }
 
 #[test]
@@ -118,7 +123,10 @@ fn a_payload_that_states_ballots_produces_ballot_rows_only_as_stated() {
     assert_eq!(other.raw_vote.as_deref(), Some("n/i"), "unmapped value preserved verbatim");
     assert_eq!(other.deputy_id, "950004");
     assert!(data.ballots.iter().all(|v| v.roll_call_id == "190003"));
-    assert!(!warnings.is_empty());
+    // D1 (FR-6): the fixture's `A Favor`/`Contra` line labels now map, so the
+    // only unmapped value left is the ballot's own `n/i` — reported on the
+    // row (§4), never as a block-label warning.
+    assert!(warnings.iter().all(|w| !w.contains("unmapped AR block label")), "{warnings:?}");
 }
 
 #[test]

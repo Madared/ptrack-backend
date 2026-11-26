@@ -31,21 +31,25 @@ impl VoteKind {
     /// Map an AR raw vote string onto the vocabulary.
     ///
     /// Applies `norm()`, drops non-alphanumeric decoration (AR wraps values
-    /// in `«…»`), then matches the binding prefix/contains table. Anything
-    /// else — including the empty string — is `Other` with the original
-    /// value returned as `raw_vote`; mapped kinds return `None`.
+    /// in `«…»`), then matches the binding prefix/contains table. The table
+    /// covers both label families the AR publishes: the ballot vocabulary of
+    /// a nominal list and the `detalhe` line labels (`A Favor`, `Contra`,
+    /// `Abstenção`, `Ausência`) a roll call prints. Anything else — including
+    /// the empty string — is `Other` with the original value returned as
+    /// `raw_vote`; mapped kinds return `None`.
     pub fn from_raw(ar: &str) -> (VoteKind, Option<String>) {
         let cleaned: String = crate::domain::norm::norm(ar)
             .chars()
             .filter(|c| c.is_alphanumeric() || c.is_whitespace())
             .collect();
-        let vote = if cleaned.starts_with("favoravel") {
+        let vote = if cleaned.starts_with("favoravel") || cleaned == "a favor" {
             VoteKind::Favorable
         } else if cleaned.contains("contra") || cleaned.contains("desfavoravel") {
             VoteKind::Against
         } else if cleaned.starts_with("abst") || cleaned.starts_with("isento") {
             VoteKind::Abstention
         } else if cleaned.contains("ausente")
+            || cleaned.contains("ausencia")
             || cleaned.contains("faltou")
             || cleaned.contains("falta")
             || cleaned.contains("nao votou")

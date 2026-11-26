@@ -71,7 +71,7 @@ pub fn initiatives(with_ballot: bool) -> ingest::DatasetRows {
         ballots: vec![],
         telemetry: ingest::SkipTelemetry::default(),
         party_votes: vec![
-            party_block(VoteKind::Other, "PS", Some("A Favor")),
+            party_block(VoteKind::Other, "PS", Some("Votos emitidos")),
             party_block(VoteKind::Against, "PCP", None),
         ],
         closure: vec![legislature_row()],
