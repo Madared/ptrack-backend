@@ -109,7 +109,8 @@ Counts for the current legislature, taken from `ingestion_freshness.row_count_de
 | XVI | `…/doc.xml?path=…&fich=IniciativasXVI.xml` | 1 548 | 1 436 | 0 | 490 | full_name 4, parliamentary_name 486 | 0 | 10 058 | 12 874 |
 
 XVI is the live proof of the XML carrier end-to-end: same five-value vocabulary, same block-label
-warnings (`a favor`, `ausencia` — open item 1 applies identically to both carriers), `ballot_roll_call 0`
+warnings (`a favor`, `ausencia` — open item 1, since CLOSED by `vote-vocabulary-detalhe`, applied
+identically to both carriers), `ballot_roll_call 0`
 (no invented ballots), divergers through the same two-key resolution. One legislature per run (AD-12).
 The XVII roll-call count moved 2 337 → 2 339 between the 2026-11-23 and 2026-11-24 fetches — the
 export itself changed, not the parser.
@@ -181,7 +182,7 @@ guess. One `deputados` replace closes it, and any full run does it in FR-14 orde
 | `GET /api/v1/deputados/{id}/votos` | real rows in the deputy's history for recorded divergers | same |
 | `GET /api/v1/iniciativas/{id}` → `votes_summary` | `null` for every XVII initiative: the §5.7 tally is computed only over `vote_source='roll_call'` ballots (A4 §6, enforced by t4b), and the measured count of those is 0 — outcome stays visible through `estado`/`events`, the printed individuals through §5.8 | a tally from 3 names reads like a plenary result |
 | `votacao` | populated (2 337 rows for XVII) | roll calls are stated |
-| `party_block_votes` | populated (19 953 rows; 123 with `member_count`) | group tallies are stated verbatim |
+| `party_block_votes` | populated (19 957 rows after the D1 re-ingest, all four states named — 0 `other`; 123 with `member_count`) | group tallies are stated verbatim |
 | `voto` | 142 rows, all `vote_source='recorded_divergence'`, all with `provenance` and `name_key` | only printed individuals (A4/A4.1) |
 
 ## Parser posture (t5, and mandatory for t6)
@@ -207,12 +208,31 @@ guess. One `deputados` replace closes it, and any full run does it in FR-14 orde
 
 ## Open items for tech-lead / t6
 
-1. **FR-6 table vs block labels.** `domain::vote::from_raw` maps the *ballot* vocabulary
-   (`favoravel`, `contra`, `abst*`, `ausente`, `faltou`, `nao votou`). The *block* vocabulary the
-   Iniciativas JSON publishes is `A Favor` / `Contra` / `Abstenção` / `Ausência`, so `A Favor` and
-   `Ausência` land as `vote='other'` with the published label preserved in `raw_vote` (contract §4
-   behaviour; 11 393 live rows). Fixing it means extending the single mapping table in
-   `domain/vote.rs` (t1's file): a tech-lead call, not an ingestion-local second table.
+1. **FR-6 table vs block labels — CLOSED (vote-vocabulary-detalhe, tech-lead call from the Phase 6
+   verdict, 2026-11-26).** `domain::vote::from_raw` used to map only the *ballot* vocabulary
+   (`favoravel`, `contra`, `abst*`, `ausente`, `faltou`, `nao votou`), so the `detalhe` line labels
+   `A Favor` and `Ausência` landed as `vote='other'` with the published label in `raw_vote` — 62.5 %
+   of all ballots. The table now covers the whole published line-label family
+   (`A Favor` → favorable, `Ausência` → absent; `Contra` and `Abstenção` already mapped); still ONE
+   table, still in `domain/vote.rs`, unmapped values still `other` + verbatim `raw_vote` (A4).
+   Measured on the live database, after re-ingesting all 16 ingested legislatures one at a time
+   (`ingest --legislatura <n> --dataset iniciativas --force`; the raw cache made every re-run
+   zero-network, AD-6/NFR-9):
+
+   | Table | Before | After |
+   |---|---|---|
+   | `ballots` (27 505 total, unchanged) | other 17 196 (`A Favor` 13 078 + `Ausência` 4 118), against 6 610, abstention 3 699 | **other 0**, favorable 13 078, absent 4 118, against 6 610, abstention 3 699 |
+   | `party_block_votes` | 207 300 rows: other 132 004 (`A Favor` 129 678 + `Ausência` 2 326), against 41 071, abstention 27 574, absent 6 651 | 204 974 rows: **other 0**, favorable 129 678, against 41 071, abstention 27 574, absent 6 651 |
+
+   The 2 326-row block drop is a merge, not a loss: an `Ausência:` line names a group the AR also
+   lists in `ausencias`, and both now normalize to the same `(roll_call_id, party_acronym, 'absent')`
+   key (0 of those 2 326 labels printed a `member_count`, so no published count was overwritten).
+   Ballot totals and the `raw_vote ⟺ other` CHECK hold on every row (0 violations), and FR-28
+   re-ran `quality_check --all --force` after the re-ingest: **16/16 `pass`, exit 0** — the
+   crosscheck had already mapped these labels, so agreement held exactly as predicted.
+   Not re-captured: the frozen golden seed (`tests/golden/seed/golden_seed.sql.gz`) keeps its
+   pre-fix `'other'`/`A Favor` rows by design (POLICY R2 — a baseline move is a tech-lead event);
+   the golden gates replay their own snapshot and stay byte-identical.
 2. **Per-deputy page URLs — CLOSED (deputy-source-url).** Neither `InformacaoBase` nor
    `RegistoBiografico` publishes a per-person URL, so `deputies.source_url` stays stated-only
    (NULL today); FR-7's no-construction rule narrows to token-bearing download URLs, and §5.4's
