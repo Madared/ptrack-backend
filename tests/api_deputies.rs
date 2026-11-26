@@ -157,10 +157,10 @@ async fn detail(state: &AppState) {
     assert!(json["error"].get("details").is_none(), "no details on 404 (§3)");
     assert_eq!(headers[axum::http::header::CONTENT_TYPE], "application/json");
     let d = data(state, "/api/v1/deputados/1001").await;
-    assert_eq!((d["legislatura_id"].as_str(), d["source_url"].as_str()), (Some("l-17"), Some("https://parlamento.pt/1001")), "most recent mandate");
+    assert_eq!((d["legislatura_id"].as_str(), d["source_url"].as_str()), (Some("l-17"), Some("https://www.parlamento.pt/DeputadoGP/Paginas/Biografia.aspx?BID=1001")), "most recent mandate; source_url derived from the cad id, not the stated column");
     assert_eq!(key_join(&d), "constituency,id,legislatura_id,name,party,source_url");
     assert_eq!(d["party"]["acronym"], "PSD", "party embed");
-    assert_eq!(data(state, "/api/v1/deputados/1002").await["source_url"], Value::Null, "null source_url, field present (§1)");
+    assert_eq!(data(state, "/api/v1/deputados/1002").await["source_url"], "https://www.parlamento.pt/DeputadoGP/Paginas/Biografia.aspx?BID=1002", "source_url is a non-null derived string for every id (§5.4, §1)");
     assert_eq!(data(state, "/api/v1/deputados/1005").await["party"], Value::Null);
 }
 
